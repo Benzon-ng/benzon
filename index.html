@@ -1,34 +1,124 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <title>Benzon</title>
-  <meta name="description" content="Benzon | Your Fashion Zone | Designs & Sales">
-    <link rel="stylesheet" href="style.css">
-    <link rel="icon" href="favicon.jpg">
-</head>
-<body>
 
-    <header>
-        <h1>BEN<span>ZON</span></h1>
-        <p>Your Fashion Zone | Designs & Sales</p>
-        <a class="btn" href="#">Shop Now</a>
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Benzon - Fashion Marketplace</title>
+
+    <link rel="stylesheet" href="test.css">
+    <script src="script.js" defer></script>
+  </head>
+
+  <body>
+
+    <header class="header" id="home">
+
+      <div class="top">
+        <h1 class="brand-name">BENZON</h1>
+      </div>
+
+      <div class="search">
+      <input type="text" placeholder="Search on Benzon"><button type="submit"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg></button>
+      </div>
+
     </header>
 
-    <div class="box">
-<img src="Ts.jpg" style="width:100%;border-radius:10px;">
-<h2>T-Shirt</h2>
-<p>₦7,000</p>
-<a class="btn" href="https://wa.me/2349043151071?text=I%20want%20to%20buy%20T-shirt">Order This One</a>
+    <div class="whatsApp">
+        <p>CONTACT TO ORDER : <a href="https://wa.me/2349043151071">WhatsApp</a></p>
     </div>
 
-    <div class="box">
-        <h2>Why Benzon?</h2>
-        <p>Quality. Style. Affordable.</p>
-    </div>
+    <section class="page" id="homePage">
 
-    <footer>
-        Benzon © 2026
-    </footer>
+        <div class="banner">
 
-</body>
+            <div class="banner-text">
+                <p>NEW COLLECTION</p>
+
+                <h2>Quality Items That<br>Speak For You.</h2>
+
+
+                <a href="#shop" class="shop-now">Shop Now</a>
+            </div>
+
+        </div>
+        <span class="badge">✅ Available in Asaba<br>✅ Pickup in Marble Hill / Pay before delivery</span>
+        <div class="heading" id="shop">
+            <h2>Coming Soon</h2>
+        </div>
+    
+    </section>                
+
+    <div class="products">
+
+          <div class="product-grid">
+              
+            <div class="product-card">
+
+              <div class="product-media">
+                <img src="BH.jpg" alt="Black Hoodie">
+                <video controls poster="BH.jpg" playsinline preload="metadata">
+                <source src="Kill.mp4" type="video/mp4">
+                </video>
+              </div>
+
+              <h3>Black Hoodie</h3>
+              
+              <div class="product-bottom">
+                <p class="price">₦12,500</p>
+                <a href="https://wa.me/2349043151071?text=I%20want%20to%20buy%20Black%20Hoodie%20-%20%E2%82%A612,500"><button class="buy-btn">Order</button></a>
+              </div>
+                  
+            </div>
+
+
+          </div>
+  
+    </div>    
+
+    <nav class="bottom-nav">
+
+      <a href="#homePage" class="nav-item active">
+      <svg viewBox="0 0 100 100" class="home-icon"">
+      <path
+    d="M50 5 L5 43 Q2 46 7 46 H13 V88 Q13 95 20 95 H39 V62 Q39 58 43 58 H57 Q61 58 61 62 V95 H80 Q87 95 87 88 V46 H93 Q98 46 95 43 Z"
+    fill-rule="evenodd"/>
+      </svg>
+      <span>Home</span></a>
+
+      <a href="#shop" class="nav-item">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 8h14l1 13H4L5 8Z"/>
+      <path d="M8 9V6a4 4 0 0 1 8 0v3"/>
+      <path d="M8 13c2.5 3 5.5 3 8 0"/>
+      </svg>
+      <span>Shop</span></a>
+
+      <a href="#cart" class="nav-item">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 3h2l3 13h12l3-10H5"/>
+      <path d="M7 16 5.5 19h13"/>
+      <circle cx="9" cy="21" r="1"/>
+      <circle cx="18" cy="21" r="1"/>
+      </svg>
+      <span>Cart</span></a>
+
+      <a href="#" class="nav-item" onclick="event.preventDefault(); alert('Wishlist coming soon!')">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+      </svg>
+      <span>Wishlist</span></a>
+
+      <a href="#profile" class="nav-item" onclick="event.preventDefault(); alert('Profile coming soon! Chat us on WhatsApp to order.')">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="7" r="4"/>
+      <path d="M3 21c0-5 3.5-8 9-8s9 3 9 8H3Z"/>
+      </svg>
+      <span>Profile</span></a>
+
+    </nav>
+
+    
+  </body>
 </html>
