@@ -65,6 +65,10 @@ navItems.forEach(function (item) {
 // ===== 5. CREATE THE CART BOX =====
 let cart = [];
 
+const badge = document.createElement("span");
+badge.className = "cart-badge";
+cartLink.appendChild(badge);
+
 const cartBox = document.createElement("div");
 cartBox.className = "cart-box";
 cartBox.innerHTML =
@@ -115,7 +119,8 @@ function showCart() {
   });
 
   cartTotal.textContent = "Total: ₦" + getTotal().toLocaleString();
-  cartLink.querySelector("span").textContent = "Cart (" + cart.length + ")";
+  badge.textContent = cart.length;
+  badge.style.display = cart.length > 0 ? "" : "none";
 }
 
 // ===== 7. ADD AN "ADD TO CART" BUTTON TO EACH CARD =====
