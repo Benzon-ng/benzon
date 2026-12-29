@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Benzon Admin</title>
+<style>
+  * { box-sizing: border-box; font-family: Arial, sans-serif; }
+  body { margin: 0; padding: 15px; background: #f1f1f1; }
+  input, button { font-size: 16px; padding: 12px; border-radius: 8px; border: 1px solid #ccc; }
+  input { width: 100%; margin-bottom: 10px; }
+  button { background: black; color: white; border: none; font-weight: bold; }
+  .card { background: white; padding: 14px; border-radius: 12px; margin-bottom: 10px; }
+  .card p { margin: 4px 0; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+  <h1>Benzon Admin</h1>
+
+  <form id="login" class="card">
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="password" type="password" placeholder="Password" required>
+    <button>Log in</button>
+  </form>
+
+  <div id="panel" hidden>
+    <button id="logout">Log out</button>
+    <h2>Prices</h2>
+    <div id="products"></div>
+    <h2>Orders</h2>
+    <div id="orders"></div>
+  </div>
+
+<script>
+const base = "https://zordwmhdfgchskgagmjx.supabase.co";
+const key = "sb_publishable_WxXkjDmY5byz48rmcsxnyQ_JoC_IRWl";
+let token = sessionStorage.getItem("adminToken");
+
+const loginForm = document.getElementById("login");
+const panel = document.getElementById("panel");
+
+async function api(path, options = {}) {
+  const response = await fetch(base + "/rest/v1/" + path, {
+    ...options,
+    headers: {
+      apikey: key,
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+      Prefer: "return=representation"
+    }
+  });
+  if (response.status === 401) { logout(); throw new Error("Please log in again"); }
+  if (!response.ok) throw new Error("Request failed: " + response.status);
+  return response.json();
+}
+
+function add(parent, tag, text) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+function logout() {
+  sessionStorage.removeItem("adminToken");
+  token = null;
+  panel.hidden = true;
+  loginForm.hidden = false;
+}
+
+async function showPanel() {
+  const admin = await api("admins?select=user_id");
+  if (admin.length === 0) {
+    logout();
+    alert("This account is not an admin");
+    return;
+  }
+  loginForm.hidden = true;
+  panel.hidden = false;
+
+  const products = await api("products?select=*&order=id");
+  const productBox = document.getElementById("products");
+  productBox.innerHTML = "";
+  products.forEach(function (p) {
+    const card = add(productBox, "div");
+    card.className = "card";
+    add(card, "p", p.name);
+    const input = add(card, "input");
+    input.type = "number";
+    input.value = p.price;
+    const save = add(card, "button", "Save price");
+    save.addEventListener("click", async function () {
+      const price = Number(input.value);
+      if (!Number.isInteger(price) || price <= 0) return alert("Enter a valid price");
+      try {
+        const rows = await api("products?id=eq." + p.id, {
+          method: "PATCH",
+          body: JSON.stringify({ price: price })
+        });
+        alert(rows.length ? "Saved" : "Not saved");
+      } catch (error) {
+        alert(error.message);
+      }
+    });
+  });
+
+  const orders = await api("orders?select=*&order=created_at.desc&limit=50");
+  const orderBox = document.getElementById("orders");
+  orderBox.innerHTML = "";
+  if (orders.length === 0) add(orderBox, "p", "No orders yet");
+  orders.forEach(function (o) {
+    const card = add(orderBox, "div");
+    card.className = "card";
+    add(card, "p", o.customer_name + " (" + o.method + ")");
+    if (o.address) add(card, "p", "Address: " + o.address);
+    const items = Array.isArray(o.items) ? o.items : [];
+    items.forEach(function (item) {
+      add(card, "p", "- " + item.name + " ₦" + Number(item.price).toLocaleString());
+    });
+    add(card, "p", "Total: ₦" + o.total.toLocaleString());
+    add(card, "p", new Date(o.created_at).toLocaleString());
+  });
+}
+
+loginForm.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  try {
+    const response = await fetch(base + "/auth/v1/token?grant_type=password", {
+      method: "POST",
+      headers: { apikey: key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: document.getElementById("email").value.trim(),
+        password: document.getElementById("password").value
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) return alert("Wrong email or password");
+    token = data.access_token;
+    sessionStorage.setItem("adminToken", token);
+    document.getElementById("password").value = "";
+    await showPanel();
+  } catch (error) {
+    alert(error.message);
+  }
+});
+
+document.getElementById("logout").addEventListener("click", logout);
+
+if (token) showPanel().catch(function (error) { alert(error.message); });
+</script>
+</body>
+</html>
