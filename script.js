@@ -153,6 +153,13 @@ cards.forEach(function (card) {
     const price = Number(priceText.replace(/\D/g, ""));
     const image = card.querySelector("img").getAttribute("src");
 
+    const alreadyAdded = cart.some(function (item) {
+      return item.name === name;
+    });
+    if (alreadyAdded) {
+      alert("This item is already in your cart");
+      return;
+    }
     cart.push({ name: name, price: price, image: image });
     showCart();
   });
