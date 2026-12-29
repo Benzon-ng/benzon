@@ -163,12 +163,18 @@ cards.forEach(function (card) {
 // ===== 8. OPEN, CLOSE AND SEND THE CART =====
 cartLink.addEventListener("click", function (event) {
   event.preventDefault();
+  if (cartBox.classList.contains("open")) return;
   cartBox.classList.add("open");
+  history.pushState({ cart: true }, ""); // gives Back something to undo
 });
 
 cartBox.querySelector(".cart-close").addEventListener("click", function () {
+  history.back();
+});
+
+window.addEventListener("popstate", function () {
   cartBox.classList.remove("open");
-  highlight(navItems[0]);
+  highlight(location.hash === "#shop" ? navItems[1] : navItems[0]);
 });
 
 cartBox.querySelector(".cart-send").addEventListener("click", function () {
@@ -220,3 +226,49 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
 });
 
 showCart();
+
+// ===== 9. PRODUCT PAGE WHEN YOU TAP AN IMAGE =====
+const viewer = document.createElement("div");
+viewer.className = "viewer";
+viewer.innerHTML =
+  '<button class="viewer-back">← Back</button>' +
+  '<div class="viewer-photo"><img alt=""></div>' +
+  '<div class="viewer-info">' +
+  "<h2></h2>" +
+  '<p>Brand: <span class="viewer-brand"></span></p>' +
+  '<p class="viewer-price"></p>' +
+  '<button class="buy-btn viewer-add">Add to Cart</button>' +
+  "</div>";
+document.body.appendChild(viewer);
+
+const viewerAdd = viewer.querySelector(".viewer-add");
+let openCard = null;
+
+cards.forEach(function (card) {
+  const img = card.querySelector(".product-media img");
+
+  img.addEventListener("click", function () {
+    openCard = card;
+    viewer.querySelector("img").src = img.src;
+    viewer.querySelector("img").alt = img.alt;
+    viewer.querySelector("h2").textContent = card.querySelector("h3").textContent;
+    viewer.querySelector(".viewer-brand").textContent = card.dataset.brand || "Benzon";
+    viewer.querySelector(".viewer-price").textContent = card.querySelector(".price").textContent;
+    viewerAdd.textContent = "Add to Cart";
+    viewer.classList.add("open");
+    history.pushState({ viewer: true }, "");
+  });
+});
+
+viewerAdd.addEventListener("click", function () {
+  openCard.querySelector(".add-btn").click();
+  viewerAdd.textContent = "Added ✓";
+});
+
+viewer.querySelector(".viewer-back").addEventListener("click", function () {
+  history.back();
+});
+
+window.addEventListener("popstate", function () {
+  viewer.classList.remove("open");
+});
