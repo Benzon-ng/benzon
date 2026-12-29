@@ -30,7 +30,7 @@ function goToResults() {
   });
   noResult.style.display = found ? "none" : "";
 
-  searchInput.blur(); // closes the phone keyboard
+  searchInput.blur();
   document.querySelector("#shop").scrollIntoView({ behavior: "smooth" });
 }
 
@@ -53,17 +53,21 @@ videos.forEach(function (video) {
 });
 
 // ===== 4. HIGHLIGHT THE TAPPED NAV BUTTON =====
+function highlight(item) {
+  navItems.forEach(function (i) {
+    i.classList.remove("active");
+  });
+  item.classList.add("active");
+}
+
 navItems.forEach(function (item) {
   item.addEventListener("click", function () {
-    navItems.forEach(function (i) {
-      i.classList.remove("active");
-    });
-    item.classList.add("active");
+    highlight(item);
   });
 });
 
 // ===== 5. CREATE THE CART BOX =====
-let cart = [];
+let cart = JSON.parse(localStorage.getItem("cart")) || [];
 
 const badge = document.createElement("span");
 badge.className = "cart-badge";
@@ -77,13 +81,26 @@ cartBox.innerHTML =
   '<div class="cart-list"></div>' +
   '<h3 class="cart-total"></h3>' +
   '<input class="cust-name" placeholder="Your Name">' +
-  '<input class="cust-address" placeholder="Delivery Address in Asaba">' +
+  '<p class="cart-question">How would you like to get your package?</p>' +
+  '<label class="cart-option"><input type="radio" name="method" value="delivery">' +
+  '<span><strong>🚚 Deliver it to me</strong><small>We bring it to your address in Asaba</small></span></label>' +
+  '<label class="cart-option"><input type="radio" name="method" value="pickup">' +
+  '<span><strong>🛍️ I will pick it up</strong><small>Collect it at Marble Hill</small></span></label>' +
+  '<input class="cust-address" placeholder="Delivery Address in Asaba" style="display: none">' +
   '<button class="cart-send">Checkout on WhatsApp</button>' +
-  '<p class="cart-note">Pay before delivery. We will confirm your order on WhatsApp.</p>';
+  '<p class="cart-note">Pay before delivery or pickup. We will confirm your order on WhatsApp.</p>';
 document.body.appendChild(cartBox);
 
 const cartList = cartBox.querySelector(".cart-list");
 const cartTotal = cartBox.querySelector(".cart-total");
+const addressInput = cartBox.querySelector(".cust-address");
+
+// Show the address box only for delivery
+cartBox.querySelectorAll('input[name="method"]').forEach(function (choice) {
+  choice.addEventListener("change", function () {
+    addressInput.style.display = choice.value === "delivery" ? "" : "none";
+  });
+});
 
 // ===== 6. SHOW WHAT IS IN THE CART =====
 function getTotal() {
@@ -95,6 +112,7 @@ function getTotal() {
 }
 
 function showCart() {
+  localStorage.setItem("cart", JSON.stringify(cart));
   cartList.innerHTML = "";
 
   cart.forEach(function (item, index) {
@@ -123,7 +141,7 @@ function showCart() {
   badge.style.display = cart.length > 0 ? "" : "none";
 }
 
-// ===== 7. ADD AN "ADD TO CART" BUTTON TO EACH CARD =====
+// ===== 7. ADD TO CART BUTTONS =====
 cards.forEach(function (card) {
   const button = document.createElement("button");
   button.className = "buy-btn add-btn";
@@ -133,7 +151,6 @@ cards.forEach(function (card) {
     const name = card.querySelector("h3").textContent;
     const priceText = card.querySelector(".price").textContent;
     const price = Number(priceText.replace(/\D/g, ""));
-
     const image = card.querySelector("img").getAttribute("src");
 
     cart.push({ name: name, price: price, image: image });
@@ -151,7 +168,7 @@ cartLink.addEventListener("click", function (event) {
 
 cartBox.querySelector(".cart-close").addEventListener("click", function () {
   cartBox.classList.remove("open");
-  navItems[0].click(); // highlight Home again
+  highlight(navItems[0]);
 });
 
 cartBox.querySelector(".cart-send").addEventListener("click", function () {
@@ -161,9 +178,20 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
   }
 
   const customer = cartBox.querySelector(".cust-name").value.trim();
-  const address = cartBox.querySelector(".cust-address").value.trim();
-  if (customer === "" || address === "") {
-    alert("Please enter your name and address");
+  if (customer === "") {
+    alert("Please enter your name");
+    return;
+  }
+
+  const choice = cartBox.querySelector('input[name="method"]:checked');
+  if (!choice) {
+    alert("Please choose delivery or pickup");
+    return;
+  }
+  const delivery = choice.value === "delivery";
+  const address = addressInput.value.trim();
+  if (delivery && address === "") {
+    alert("Please enter your delivery address");
     return;
   }
 
@@ -172,7 +200,20 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
     message += "- " + item.name + " - ₦" + item.price.toLocaleString() + "\n";
   });
   message += "Total: ₦" + getTotal().toLocaleString();
-  message += "\nName: " + customer + "\nAddress: " + address;
+  message += "\nName: " + customer;
+  message += delivery
+    ? "\nDelivery to: " + address
+    : "\nI will pick it up at Marble Hill";
+    
+      // Empty the cart and reset the form
+  cart = [];
+  showCart();
+  cartBox.querySelector(".cust-name").value = "";
+  addressInput.value = "";
+  addressInput.style.display = "none";
+  choice.checked = false;
+  cartBox.classList.remove("open");
+  highlight(navItems[0]);
 
   window.location.href =
     "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
