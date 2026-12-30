@@ -14,8 +14,9 @@ async function loadProducts() {
     if (!response.ok) throw new Error(response.status);
     const products = await response.json();
 
-        // Remove sold items from the customer's cart
-    const names = products.map(function (p) { return p.name; });
+    // Remove sold or deleted items from the customer's cart
+    const names = products.filter(function (p) { return !p.sold_out; })
+      .map(function (p) { return p.name; });
     const saved = JSON.parse(localStorage.getItem("cart")) || [];
     localStorage.setItem("cart", JSON.stringify(saved.filter(function (item) {
       return names.includes(item.name);
@@ -27,6 +28,7 @@ async function loadProducts() {
     products.forEach(function (p) {
       const card = make("div", "product-card");
       card.dataset.brand = p.brand || "Benzon";
+      if (p.sold_out) card.dataset.sold = "yes";
 
       const media = make("div", "product-media");
       const img = make("img");
@@ -57,7 +59,30 @@ async function loadProducts() {
   // Start the rest of the website after the products are ready
   const script = document.createElement("script");
   script.src = "script.js";
+  script.onload = markSoldOut;
   document.body.appendChild(script);
+}
+
+// Turn off the buttons on sold out items
+function markSoldOut() {
+  document.querySelectorAll(".product-card").forEach(function (card) {
+    const sold = card.dataset.sold === "yes";
+    const button = card.querySelector(".add-btn");
+    if (sold && button) {
+      button.disabled = true;
+      button.textContent = "Sold out";
+    }
+
+    const img = card.querySelector(".product-media img");
+    if (img) {
+      img.addEventListener("click", function () {
+        const viewerButton = document.querySelector(".viewer-add");
+        if (!viewerButton) return;
+        viewerButton.disabled = sold;
+        if (sold) viewerButton.textContent = "Sold out";
+      });
+    }
+  });
 }
 
 loadProducts();
