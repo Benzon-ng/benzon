@@ -189,6 +189,12 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
     alert("Your cart is empty");
     return;
   }
+  
+    if (typeof benzonSession !== "function" || !benzonSession()) {
+    alert("Please log in or create an account to order");
+    window.location.href = "account.html";
+    return;
+  }
 
   const customer = cartBox.querySelector(".cust-name").value.trim();
   if (customer === "") {
@@ -217,6 +223,29 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
   message += delivery
     ? "\nDelivery to: " + address
     : "\nI will pick it up at Marble Hill";
+    
+      // Save the order to Supabase
+  fetch("https://zordwmhdfgchskgagmjx.supabase.co/rest/v1/orders", {
+    method: "POST",
+    keepalive: true, // finishes even while WhatsApp opens
+        headers: Object.assign(
+      {
+        apikey: "sb_publishable_WxXkjDmY5byz48rmcsxnyQ_JoC_IRWl",
+        "Content-Type": "application/json",
+        Prefer: "return=minimal"
+      },
+      typeof benzonSession === "function" && benzonSession()
+        ? { Authorization: "Bearer " + benzonSession().access_token }
+        : {}
+    ),
+    body: JSON.stringify({
+      customer_name: customer,
+      method: choice.value,
+      address: delivery ? address : null,
+      items: cart,
+      total: getTotal()
+    })
+  });
     
       // Empty the cart and reset the form
   cart = [];
@@ -279,3 +308,19 @@ viewer.querySelector(".viewer-back").addEventListener("click", function () {
 window.addEventListener("popstate", function () {
   viewer.classList.remove("open");
 });
+
+window.addEventListener("pageshow", function () {
+  highlight(location.hash === "#shop" ? navItems[1] : navItems[0]);
+});
+
+cartLink.addEventListener("click", function () {
+  const saved = JSON.parse(localStorage.getItem("benzonProfile")) || {};
+  const nameBox = cartBox.querySelector(".cust-name");
+  if (!nameBox.value) nameBox.value = saved.name || "";
+  if (!addressInput.value) addressInput.value = saved.address || "";
+});
+
+if (location.hash === "#cart") {
+  history.replaceState(null, "", location.pathname);
+  cartLink.click();
+}
