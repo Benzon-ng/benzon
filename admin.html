@@ -13,6 +13,11 @@
   .card { background: white; padding: 14px; border-radius: 12px; margin-bottom: 10px; }
   .card p { margin: 4px 0; }
   [hidden] { display: none; }
+  .scroll { overflow-x: auto; background: white; border-radius: 12px; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px 12px; text-align: left; vertical-align: top; white-space: nowrap; border-bottom: 1px solid #eee; }
+  th { background: black; color: white; }
+  td.items { white-space: pre-line; }
 </style>
 </head>
 <body>
@@ -28,6 +33,8 @@
     <button id="logout">Log out</button>
     <h2>Prices</h2>
     <div id="products"></div>
+    <h2 id="usersTitle">Customers</h2>
+    <div id="users"></div>
     <h2>Orders</h2>
     <div id="orders"></div>
   </div>
@@ -60,6 +67,21 @@ function add(parent, tag, text) {
   if (text !== undefined) el.textContent = text;
   parent.appendChild(el);
   return el;
+}
+
+function makeTable(box, headings) {
+  box.innerHTML = "";
+  const wrap = add(box, "div");
+  wrap.className = "scroll";
+  const table = add(wrap, "table");
+  const head = add(add(table, "thead"), "tr");
+  headings.forEach(function (h) { add(head, "th", h); });
+  return add(table, "tbody");
+}
+
+function phoneCell(row, phone) {
+  const cell = add(row, "td", phone ? undefined : "-");
+  if (phone) add(cell, "a", phone).href = "tel:" + phone;
 }
 
 function logout() {
@@ -105,21 +127,37 @@ async function showPanel() {
     });
   });
 
+  const users = await api("rpc/admin_users", { method: "POST", body: "{}" });
+  document.getElementById("usersTitle").textContent = "Customers (" + users.length + ")";
+  const userRows = makeTable(document.getElementById("users"), ["Name", "Phone", "Email", "Joined"]);
+  users.forEach(function (u) {
+    const row = add(userRows, "tr");
+    add(row, "td", u.name || "No name");
+    phoneCell(row, u.phone);
+    add(row, "td", u.email);
+    add(row, "td", new Date(u.joined).toLocaleDateString());
+  });
+
   const orders = await api("orders?select=*&order=created_at.desc&limit=50");
   const orderBox = document.getElementById("orders");
-  orderBox.innerHTML = "";
-  if (orders.length === 0) add(orderBox, "p", "No orders yet");
+  if (orders.length === 0) {
+    orderBox.textContent = "No orders yet";
+    return;
+  }
+  const orderRows = makeTable(orderBox, ["Date", "Name", "Phone", "Items", "Total", "Method", "Address", "Email"]);
   orders.forEach(function (o) {
-    const card = add(orderBox, "div");
-    card.className = "card";
-    add(card, "p", o.customer_name + " (" + o.method + ")");
-    if (o.address) add(card, "p", "Address: " + o.address);
+    const row = add(orderRows, "tr");
+    add(row, "td", new Date(o.created_at).toLocaleString());
+    add(row, "td", o.customer_name);
+    phoneCell(row, o.phone);
     const items = Array.isArray(o.items) ? o.items : [];
-    items.forEach(function (item) {
-      add(card, "p", "- " + item.name + " ₦" + Number(item.price).toLocaleString());
-    });
-    add(card, "p", "Total: ₦" + o.total.toLocaleString());
-    add(card, "p", new Date(o.created_at).toLocaleString());
+    add(row, "td", items.map(function (item) {
+      return item.name + " ₦" + Number(item.price).toLocaleString();
+    }).join("\n")).className = "items";
+    add(row, "td", "₦" + o.total.toLocaleString());
+    add(row, "td", o.method);
+    add(row, "td", o.address || "-");
+    add(row, "td", o.email || "No account");
   });
 }
 
