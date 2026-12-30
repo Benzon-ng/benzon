@@ -31,7 +31,17 @@
 
   <div id="panel" hidden>
     <button id="logout">Log out</button>
-    <h2>Prices</h2>
+    <h2>Add product</h2>
+    <form id="addForm" class="card">
+      <p>Photo</p>
+      <input id="newPhoto" type="file" accept="image/*" required>
+      <p>Video (optional)</p>
+      <input id="newVideo" type="file" accept="video/*">
+      <input id="newName" placeholder="Name, e.g. Black Hoodie (L)" required>
+      <input id="newPrice" type="number" placeholder="Price, e.g. 12500" min="1" required>
+      <button id="addButton">Add to shop</button>
+    </form>
+    <h2>Products</h2>
     <div id="products"></div>
     <h2 id="usersTitle">Customers</h2>
     <div id="users"></div>
@@ -84,6 +94,34 @@ function phoneCell(row, phone) {
   if (phone) add(cell, "a", phone).href = "tel:" + phone;
 }
 
+const BUCKET = base + "/storage/v1/object/products/";
+const PUBLIC = base + "/storage/v1/object/public/products/";
+let allProducts = [];
+
+async function upload(file) {
+  const extension = file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const fileName = Date.now() + "-" + Math.floor(Math.random() * 10000) + "." + extension;
+  const response = await fetch(BUCKET + fileName, {
+    method: "POST",
+    headers: { apikey: key, Authorization: "Bearer " + token, "Content-Type": file.type },
+    body: file
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(function () { return {}; });
+    throw new Error("Upload failed: " + (data.message || response.status) + ". Try logging in again.");
+  }
+  return PUBLIC + fileName;
+}
+
+// Deletes a file that was uploaded from this page
+async function removeFile(url) {
+  if (!url || !url.startsWith(PUBLIC)) return;
+  await fetch(BUCKET + url.slice(PUBLIC.length), {
+    method: "DELETE",
+    headers: { apikey: key, Authorization: "Bearer " + token }
+  });
+}
+
 function logout() {
   sessionStorage.removeItem("adminToken");
   token = null;
@@ -102,6 +140,7 @@ async function showPanel() {
   panel.hidden = false;
 
   const products = await api("products?select=*&order=id");
+  allProducts = products;
   const productBox = document.getElementById("products");
   productBox.innerHTML = "";
   products.forEach(function (p) {
@@ -125,6 +164,21 @@ async function showPanel() {
         alert(error.message);
       }
     });
+    const sold = add(card, "button", "Sold (remove)");
+    sold.style.background = "#c62828";
+    sold.style.marginLeft = "8px";
+    sold.addEventListener("click", async function () {
+      if (!confirm("Remove " + p.name + " from your shop?")) return;
+      try {
+        const rows = await api("products?id=eq." + p.id, { method: "DELETE" });
+        if (!rows.length) return alert("Not removed");
+        await removeFile(p.image);
+        await removeFile(p.video);
+        await showPanel();
+      } catch (error) {
+        alert(error.message);
+      }
+    });
   });
 
   const users = await api("rpc/admin_users", { method: "POST", body: "{}" });
@@ -144,7 +198,7 @@ async function showPanel() {
     orderBox.textContent = "No orders yet";
     return;
   }
-  const orderRows = makeTable(orderBox, ["Date", "Name", "Phone", "Items", "Total", "Method", "Address", "Email"]);
+  const orderRows = makeTable(orderBox, ["Date", "Name", "Phone", "Items", "Total", "Received", "Method", "Address", "Email"]);
   orders.forEach(function (o) {
     const row = add(orderRows, "tr");
     add(row, "td", new Date(o.created_at).toLocaleString());
@@ -155,11 +209,50 @@ async function showPanel() {
       return item.name + " ₦" + Number(item.price).toLocaleString();
     }).join("\n")).className = "items";
     add(row, "td", "₦" + o.total.toLocaleString());
+    add(row, "td", o.received ? "✅ Yes" : "Not yet");
     add(row, "td", o.method);
     add(row, "td", o.address || "-");
     add(row, "td", o.email || "No account");
   });
 }
+
+document.getElementById("addForm").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  const form = event.target;
+  const button = document.getElementById("addButton");
+  const photo = document.getElementById("newPhoto").files[0];
+  const video = document.getElementById("newVideo").files[0];
+  const name = document.getElementById("newName").value.trim();
+  const price = Number(document.getElementById("newPrice").value);
+
+  if (!photo || !name || !Number.isInteger(price) || price <= 0) return alert("Add a photo, name and price");
+  if (allProducts.some(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })) {
+    return alert("You already have a product with this name");
+  }
+  if (video && video.size > 50 * 1024 * 1024) return alert("The video must be smaller than 50MB");
+
+  button.disabled = true;
+  button.textContent = "Uploading, please wait...";
+  let image = null;
+  let videoUrl = null;
+  try {
+    image = await upload(photo);
+    if (video) videoUrl = await upload(video);
+    await api("products", {
+      method: "POST",
+      body: JSON.stringify({ name: name, price: price, image: image, video: videoUrl })
+    });
+    form.reset();
+    alert("Added to your shop");
+    await showPanel();
+  } catch (error) {
+    await removeFile(image).catch(function () {});
+    await removeFile(videoUrl).catch(function () {});
+    alert(error.message);
+  }
+  button.disabled = false;
+  button.textContent = "Add to shop";
+});
 
 loginForm.addEventListener("submit", async function (event) {
   event.preventDefault();
