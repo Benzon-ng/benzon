@@ -144,7 +144,7 @@ async function showPanel() {
     orderBox.textContent = "No orders yet";
     return;
   }
-  const orderRows = makeTable(orderBox, ["Date", "Name", "Phone", "Items", "Total", "Received", "Method", "Address", "Email"]);
+  const orderRows = makeTable(orderBox, ["Date", "Name", "Phone", "Items", "Total", "Method", "Address", "Email"]);
   orders.forEach(function (o) {
     const row = add(orderRows, "tr");
     add(row, "td", new Date(o.created_at).toLocaleString());
@@ -155,7 +155,6 @@ async function showPanel() {
       return item.name + " ₦" + Number(item.price).toLocaleString();
     }).join("\n")).className = "items";
     add(row, "td", "₦" + o.total.toLocaleString());
-    add(row, "td", o.received ? "✅ Yes" : "Not yet");
     add(row, "td", o.method);
     add(row, "td", o.address || "-");
     add(row, "td", o.email || "No account");
