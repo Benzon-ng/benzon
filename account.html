@@ -180,9 +180,14 @@ function addReceivedBox(card, order) {
   const box = add(label, "input");
   box.type = "checkbox";
   box.checked = !!order.received;
+  box.disabled = !!order.received; // once ticked, it stays ticked
   add(label, "span", "Yes, I have received it");
 
   box.addEventListener("change", async function () {
+    if (!confirm("Confirm you have received this order? You can't undo this.")) {
+      box.checked = false;
+      return;
+    }
     box.disabled = true;
     try {
       await refreshSession();
@@ -195,10 +200,10 @@ function addReceivedBox(card, order) {
       });
       if (!response.ok || !(await response.json()).length) throw new Error("Could not save. Try again");
     } catch (error) {
-      box.checked = !box.checked;
+      box.checked = false;
+      box.disabled = false;
       alert(error.message);
     }
-    box.disabled = false;
   });
 }
 
