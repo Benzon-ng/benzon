@@ -24,6 +24,11 @@
   .picker b { display: block; margin-top: 6px; }
   .picker small { display: block; color: #777; margin-top: 4px; word-break: break-all; }
   .picker img, .picker video { display: block; max-width: 100%; max-height: 180px; margin: 0 auto 8px; border-radius: 10px; }
+  #products .card { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; }
+  #products .card p, #products .card input, #products .card button:first-of-type { grid-column: 1 / -1; }
+  #products .card p { font-weight: bold; font-size: 18px; }
+  #products .card input { margin: 0; }
+  #products .card button { width: 100%; margin: 0 !important; }
 </style>
 </head>
 <body>
@@ -170,22 +175,6 @@ async function showPanel() {
         alert(error.message);
       }
     });
-    const stock = add(card, "button", p.sold ? "Back in stock" : "Mark sold out");
-    stock.style.marginLeft = "8px";
-    stock.style.background = p.sold ? "#2e7d32" : "#ef6c00";
-    stock.addEventListener("click", async function () {
-      try {
-        const rows = await api("products?id=eq." + p.id, {
-          method: "PATCH",
-          body: JSON.stringify({ sold: !p.sold })
-        });
-        if (!rows.length) return alert("Not saved");
-        await showPanel();
-      } catch (error) {
-        alert(error.message);
-      }
-    });
-
     const toggle = add(card, "button", p.sold_out ? "Back in stock" : "Sold out");
     toggle.style.background = p.sold_out ? "#2e7d32" : "#ef6c00";
     toggle.style.marginLeft = "8px";
