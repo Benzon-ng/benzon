@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Account - Benzon</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  * { box-sizing: border-box; font-family: Arial, sans-serif; }
+  body { margin: 0; padding: 15px 15px 100px; background: #f1f1f1; }
+  input, button { font-size: 16px; padding: 12px; border-radius: 8px; border: 1px solid #ccc; width: 100%; margin-bottom: 10px; }
+  button { background: black; color: white; border: none; font-weight: bold; }
+  .plain { background: #ddd; color: black; }
+  .card { background: white; padding: 14px; border-radius: 12px; margin-bottom: 10px; }
+  .card p { margin: 4px 0; }
+  a { color: black; }
+  [hidden] { display: none !important; }
+  .bottom-nav a { color: grey; }
+  .bottom-nav a.active { color: black; }
+  .photo { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; background: #ddd; display: block; margin: 0 auto 10px; }
+  .cover { height: 130px; margin: -14px -14px 0; border-radius: 12px 12px 0 0; background: #111 url("collection.png") center / cover; }
+  .avatar { position: relative; width: 130px; height: 130px; margin: -65px auto 10px; }
+  .avatar .photo { width: 130px; height: 130px; border: 4px solid white; margin: 0; }
+  .camera { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; border-radius: 50%; background: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.35); cursor: pointer; }
+  .camera svg { width: 24px; height: 24px; fill: none; stroke: #111; stroke-width: 1.8; stroke-linejoin: round; }
+  .pass { position: relative; }
+  .pass input { padding-right: 52px; }
+  .pass .eye { position: absolute; top: 0; right: 4px; bottom: 10px; width: 46px; margin: 0; padding: 0; background: none; color: #555; display: flex; align-items: center; justify-content: center; }
+  .eye svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .eye .slash { display: none; }
+  .eye.showing .slash { display: inline; }
+</style>
+</head>
+<body>
+  <h1>My Profile</h1>
+
+  <form id="form" class="card">
+    <input id="name" placeholder="Your name">
+    <input id="signupPhone" type="tel" placeholder="Phone number">
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="password" type="password" placeholder="Password (6+ characters)" minlength="6" required>
+    <button name="login">Log in</button>
+    <button name="signup" class="plain">Create account</button>
+    <button type="button" id="forgot" class="plain">Forgot password?</button>
+  </form>
+
+  <form id="resetForm" class="card" hidden>
+    <p>Choose a new password</p>
+    <input id="newPassword" type="password" placeholder="New password (6+ characters)" minlength="6" required>
+    <button>Save new password</button>
+  </form>
+
+  <div id="panel" hidden>
+    <div class="card">
+      <div class="cover"></div>
+      <div class="avatar">
+        <img id="photo" class="photo" alt="">
+        <label for="photoInput" class="camera" aria-label="Change photo">
+          <svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </label>
+      </div>
+      <input id="photoInput" type="file" accept="image/*" hidden>
+      <p id="hello" style="text-align:center"></p>
+      <input id="pname" hidden placeholder="Your name">
+      <input id="phone" hidden type="tel" placeholder="Phone number">
+      <input id="address" hidden placeholder="Delivery address in Asaba">
+      <button id="save" hidden>Save profile</button>
+    </div>
+    <button id="logout" class="plain">Log out</button>
+    <h2>My Orders</h2>
+    <div id="orders"></div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a href="index.html#homePage" class="nav-item">
+      <svg viewBox="0 0 100 100" class="home-icon"><path d="M50 5 L5 43 Q2 46 7 46 H13 V88 Q13 95 20 95 H39 V62 Q39 58 43 58 H57 Q61 58 61 62 V95 H80 Q87 95 87 88 V46 H93 Q98 46 95 43 Z"/></svg>
+      <span>Home</span></a>
+    <a href="index.html#shop" class="nav-item">
+      <svg viewBox="0 0 24 24"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/><path d="M8 13c2.5 3 5.5 3 8 0"/></svg>
+      <span>Shop</span></a>
+    <a href="index.html#cart" class="nav-item">
+      <svg viewBox="0 0 24 24"><path d="M2 3h2l3 13h12l3-10H5"/><path d="M7 16 5.5 19h13"/><circle cx="9" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg>
+      <span>Cart</span></a>
+    <a href="account.html" class="nav-item active">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M3 21c0-5 3.5-8 9-8s9 3 9 8H3Z"/></svg>
+      <span>Profile</span></a>
+  </nav>
+
+<script src="auth.js"></script>
+<script>
+const form = document.getElementById("form");
+const panel = document.getElementById("panel");
+const orderBox = document.getElementById("orders");
+
+function add(parent, tag, text) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+let photoData = null;
+
+function profileHeaders(session) {
+  return {
+    apikey: SUPABASE_KEY,
+    Authorization: "Bearer " + session.access_token,
+    "Content-Type": "application/json"
+  };
+}
+
+function fillProfile(profile, session) {
+  photoData = profile.photo || null;
+  const photo = document.getElementById("photo");
+  if (photoData) photo.src = photoData; else photo.removeAttribute("src");
+  document.getElementById("pname").value = profile.name || session.name || "";
+  document.getElementById("phone").value = profile.phone || "";
+  document.getElementById("address").value = profile.address || "";
+}
+
+async function loadProfile(session) {
+  fillProfile({}, session);
+  const response = await fetch(SUPABASE_URL + "/rest/v1/profiles?select=*", {
+    headers: profileHeaders(session)
+  });
+  if (!response.ok) return alert("Could not load your profile");
+  const rows = await response.json();
+  if (!rows.length) return;
+  fillProfile(rows[0], session);
+  localStorage.setItem("benzonProfile", JSON.stringify({ name: rows[0].name, address: rows[0].address }));
+}
+
+// Make the chosen photo small before saving it
+document.getElementById("photoInput").addEventListener("change", function (event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = function () {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 200;
+    const side = Math.min(img.width, img.height);
+    canvas.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 200, 200);
+    photoData = canvas.toDataURL("image/jpeg", 0.8);
+    document.getElementById("photo").src = photoData;
+    URL.revokeObjectURL(img.src);
+    document.getElementById("save").click(); // save the new photo straight away
+  };
+  img.src = URL.createObjectURL(file);
+});
+
+document.getElementById("save").addEventListener("click", async function () {
+  await refreshSession();
+  const session = benzonSession();
+  if (!session) return show();
+  const profile = {
+    name: document.getElementById("pname").value.trim(),
+    phone: document.getElementById("phone").value.trim(),
+    address: document.getElementById("address").value.trim(),
+    photo: photoData
+  };
+  try {
+    const headers = profileHeaders(session);
+    headers.Prefer = "resolution=merge-duplicates,return=minimal";
+    const response = await fetch(SUPABASE_URL + "/rest/v1/profiles", {
+      method: "POST", headers: headers, body: JSON.stringify(profile)
+    });
+    if (!response.ok) return alert("Not saved: " + response.status);
+    localStorage.setItem("benzonProfile", JSON.stringify({ name: profile.name, address: profile.address }));
+    alert("Profile saved");
+  } catch (error) {
+    alert(error.message);
+  }
+});
+
+async function show() {
+  const session = benzonSession();
+  form.hidden = !!session;
+  panel.hidden = !session;
+  if (!session) return;
+
+  document.getElementById("hello").textContent = "Hello, " + (session.name || session.email);
+  orderBox.textContent = "Loading...";
+  await loadProfile(session);
+
+  const userId = JSON.parse(atob(session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub;
+  const response = await fetch(
+    SUPABASE_URL + "/rest/v1/orders?select=*&order=created_at.desc&user_id=eq." + userId,
+    { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + session.access_token } }
+  );
+  if (!response.ok) { orderBox.textContent = "Could not load orders"; return; }
+  const orders = await response.json();
+
+  orderBox.textContent = orders.length ? "" : "No orders yet";
+  orders.forEach(function (o) {
+    const card = add(orderBox, "div");
+    card.className = "card";
+    add(card, "p", new Date(o.created_at).toLocaleString());
+    (Array.isArray(o.items) ? o.items : []).forEach(function (item) {
+      add(card, "p", "- " + item.name + " ₦" + Number(item.price).toLocaleString());
+    });
+    add(card, "p", "Total: ₦" + o.total.toLocaleString() + " (" + o.method + ")");
+  });
+}
+
+form.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  const signup = event.submitter && event.submitter.name === "signup";
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const name = document.getElementById("name").value.trim();
+  if (signup && !name) return alert("Please enter your name");
+  const phone = document.getElementById("signupPhone").value.trim();
+  if (signup && !phone) return alert("Please enter your phone number");
+
+  try {
+    const data = signup
+      ? await authRequest("signup", { email: email, password: password, data: { name: name } })
+      : await authRequest("token?grant_type=password", { email: email, password: password });
+
+    if (!data.access_token) return alert("Check your email to confirm your account");
+    saveSession(data);
+    if (signup) {
+      const headers = profileHeaders(benzonSession());
+      headers.Prefer = "resolution=merge-duplicates,return=minimal";
+      const saved = await fetch(SUPABASE_URL + "/rest/v1/profiles", {
+        method: "POST", headers: headers, body: JSON.stringify({ name: name, phone: phone })
+      });
+      if (!saved.ok) alert("Account created, but your phone number was not saved");
+    }
+    form.reset();
+    await show();
+  } catch (error) {
+    alert(error.message);
+  }
+});
+
+document.getElementById("logout").addEventListener("click", function () {
+  localStorage.removeItem("benzonUser");
+  localStorage.removeItem("benzonProfile");
+  show();
+});
+
+
+// ===== FORGOT PASSWORD =====
+const resetForm = document.getElementById("resetForm");
+const link = new URLSearchParams(location.hash.slice(1));
+const recoveryToken = link.get("type") === "recovery" ? link.get("access_token") : null;
+const linkError = link.get("error_description");
+if (recoveryToken || linkError) history.replaceState(null, "", location.pathname);
+
+document.getElementById("forgot").addEventListener("click", async function () {
+  const email = document.getElementById("email").value.trim();
+  if (!email) return alert("Type your email first, then tap Forgot password");
+  const back = location.origin + location.pathname;
+  try {
+    await authRequest("recover?redirect_to=" + encodeURIComponent(back), { email: email });
+    alert("If that email has an account, a reset link has been sent. Check spam too.");
+  } catch (error) {
+    alert(error.message);
+  }
+});
+
+resetForm.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  try {
+    const response = await fetch(SUPABASE_URL + "/auth/v1/user", {
+      method: "PUT",
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + recoveryToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ password: document.getElementById("newPassword").value })
+    });
+    const data = await response.json();
+    if (!response.ok) return alert(data.msg || "Could not change password");
+    alert("Password changed. Now log in with it.");
+    localStorage.removeItem("benzonUser");
+    localStorage.removeItem("benzonProfile");
+    resetForm.hidden = true;
+    show();
+  } catch (error) {
+    alert(error.message);
+  }
+});
+
+if (recoveryToken) {
+  form.hidden = true;
+  panel.hidden = true;
+  resetForm.hidden = false;
+} else {
+  if (linkError) alert(linkError);
+  sessionReady.then(show);
+}
+</script>
+<script>
+// Eye button to show or hide passwords
+document.querySelectorAll('input[type="password"]').forEach(function (input) {
+  const box = document.createElement("div");
+  box.className = "pass";
+  input.before(box);
+  box.appendChild(input);
+
+  const eye = document.createElement("button");
+  eye.type = "button";
+  eye.className = "eye";
+  eye.setAttribute("aria-label", "Show password");
+  eye.innerHTML = '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>';
+  box.appendChild(eye);
+
+  eye.addEventListener("click", function () {
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    eye.classList.toggle("showing", show);
+    eye.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  });
+});
+</script>
+</body>
+</html>
