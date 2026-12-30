@@ -18,6 +18,12 @@
   th, td { padding: 10px 12px; text-align: left; vertical-align: top; white-space: nowrap; border-bottom: 1px solid #eee; }
   th { background: black; color: white; }
   td.items { white-space: pre-line; }
+  .picker { display: block; border: 2px dashed #bbb; border-radius: 14px; background: #fafafa; padding: 18px; text-align: center; margin-bottom: 14px; cursor: pointer; }
+  .picker.filled { border-style: solid; border-color: #2e7d32; background: #f1f8f1; }
+  .picker .icon { font-size: 32px; }
+  .picker b { display: block; margin-top: 6px; }
+  .picker small { display: block; color: #777; margin-top: 4px; word-break: break-all; }
+  .picker img, .picker video { display: block; max-width: 100%; max-height: 180px; margin: 0 auto 8px; border-radius: 10px; }
 </style>
 </head>
 <body>
@@ -279,6 +285,46 @@ loginForm.addEventListener("submit", async function (event) {
 document.getElementById("logout").addEventListener("click", logout);
 
 if (token) showPanel().catch(function (error) { alert(error.message); });
+</script>
+<script>
+// Nicer "Choose File" boxes with a preview
+[["newPhoto", "📷", "Tap to add photo", "img"], ["newVideo", "🎥", "Tap to add video", "video"]].forEach(function (item) {
+  const input = document.getElementById(item[0]);
+  const box = document.createElement("label");
+  box.className = "picker";
+  box.htmlFor = item[0];
+  input.after(box);
+  input.style.cssText = "position:absolute; width:1px; height:1px; opacity:0; margin:0;";
+
+  let url = null;
+  function draw() {
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+    box.innerHTML = "";
+    const file = input.files[0];
+    box.classList.toggle("filled", !!file);
+
+    const top = document.createElement(file ? item[3] : "div");
+    if (file) {
+      url = URL.createObjectURL(file);
+      top.src = item[3] === "video" ? url + "#t=0.1" : url;
+      top.muted = true;
+      top.playsInline = true;
+    } else {
+      top.className = "icon";
+      top.textContent = item[1];
+    }
+    const title = document.createElement("b");
+    title.textContent = file ? "Tap to change" : item[2];
+    const note = document.createElement("small");
+    note.textContent = file ? file.name : (item[3] === "video" ? "Optional, under 50MB" : "Required");
+    box.append(top, title, note);
+  }
+
+  input.addEventListener("change", draw);
+  input.form.addEventListener("reset", function () { setTimeout(draw); });
+  draw();
+});
 </script>
 </body>
 </html>
