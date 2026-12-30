@@ -14,6 +14,13 @@ async function loadProducts() {
     if (!response.ok) throw new Error(response.status);
     const products = await response.json();
 
+        // Remove sold items from the customer's cart
+    const names = products.map(function (p) { return p.name; });
+    const saved = JSON.parse(localStorage.getItem("cart")) || [];
+    localStorage.setItem("cart", JSON.stringify(saved.filter(function (item) {
+      return names.includes(item.name);
+    })));
+
     const grid = document.querySelector(".product-grid");
     grid.innerHTML = "";
 
