@@ -87,6 +87,7 @@ cartBox.innerHTML =
   '<label class="cart-option"><input type="radio" name="method" value="pickup">' +
   '<span><strong>🛍️ I will pick it up</strong><small>Collect it at Marble Hill</small></span></label>' +
   '<input class="cust-address" placeholder="Delivery Address in Asaba" style="display: none">' +
+  '<button type="button" class="cust-location" style="display: none">📍 Share my location (optional)</button>' +
   '<button class="cart-send">Checkout on WhatsApp</button>' +
   '<p class="cart-note">Pay before delivery or pickup. We will confirm your order on WhatsApp.</p>';
 document.body.appendChild(cartBox);
@@ -95,10 +96,33 @@ const cartList = cartBox.querySelector(".cart-list");
 const cartTotal = cartBox.querySelector(".cart-total");
 const addressInput = cartBox.querySelector(".cust-address");
 
+// The customer chooses to share where they are, only for delivery
+const locationButton = cartBox.querySelector(".cust-location");
+locationButton.style.cssText += "; width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #111; border-radius: 8px; background: white; color: #111; font-size: 15px;";
+let customerLocation = null;
+
+function resetLocation() {
+  customerLocation = null;
+  locationButton.textContent = "📍 Share my location (optional)";
+}
+
+locationButton.addEventListener("click", function () {
+  if (!navigator.geolocation) return alert("Your phone cannot share location here");
+  locationButton.textContent = "Getting your location...";
+  navigator.geolocation.getCurrentPosition(function (position) {
+    customerLocation = position.coords.latitude.toFixed(6) + "," + position.coords.longitude.toFixed(6);
+    locationButton.textContent = "✅ Location added";
+  }, function () {
+    resetLocation();
+    alert("Could not get your location. Turn on Location and allow it, then try again");
+  }, { enableHighAccuracy: true, timeout: 15000 });
+});
+
 // Show the address box only for delivery
 cartBox.querySelectorAll('input[name="method"]').forEach(function (choice) {
   choice.addEventListener("change", function () {
     addressInput.style.display = choice.value === "delivery" ? "" : "none";
+    locationButton.style.display = choice.value === "delivery" ? "" : "none";
   });
 });
 
@@ -223,6 +247,8 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
   message += delivery
     ? "\nDelivery to: " + address
     : "\nI will pick it up at Marble Hill";
+  const spot = delivery ? customerLocation : null;
+  if (spot) message += "\nMy location: https://maps.google.com/?q=" + spot;
     
       // Save the order to Supabase
   fetch("https://zordwmhdfgchskgagmjx.supabase.co/rest/v1/orders", {
@@ -243,7 +269,8 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
       method: choice.value,
       address: delivery ? address : null,
       items: cart,
-      total: getTotal()
+      total: getTotal(),
+      location: spot || undefined // left out when not shared
     })
   });
     
@@ -253,6 +280,8 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
   cartBox.querySelector(".cust-name").value = "";
   addressInput.value = "";
   addressInput.style.display = "none";
+  locationButton.style.display = "none";
+  resetLocation();
   choice.checked = false;
   cartBox.classList.remove("open");
   highlight(navItems[0]);
