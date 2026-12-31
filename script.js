@@ -1,104 +1,376 @@
+// ===== 1. FIND THINGS ON THE PAGE =====
+const searchInput = document.querySelector(".search input");
+const searchButton = document.querySelector(".search button");
+const cards = document.querySelectorAll(".product-card");
+const videos = document.querySelectorAll("video");
+const navItems = document.querySelectorAll(".nav-item");
+const cartLink = document.querySelector('a[href="#cart"]');
+const phone = "2349043151071";
 
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Benzon: quality fashion items that speak for you. Shop clothes and more in Asaba, with delivery or pickup at Marble Hill.">
+// ===== 2. SEARCH =====
+function searchProducts() {
+  const word = searchInput.value.trim().toLowerCase();
 
-    <title>Benzon - Fashion Store in Asaba</title>
+  cards.forEach(function (card) {
+    const name = card.querySelector("h3").textContent.toLowerCase();
+    card.style.display = name.includes(word) ? "" : "none";
+  });
+}
 
-    
-    <link rel="icon" href="favicon.png">
-    <link rel="stylesheet" href="style.css">
-    <script src="auth.js" defer></script>
-    <script src="products.js" defer></script>
-  </head>
+const noResult = document.createElement("p");
+noResult.textContent = "No item found";
+noResult.style.display = "none";
+document.querySelector(".products").appendChild(noResult);
 
-  <body>
+function goToResults() {
+  searchProducts();
 
-    <header class="header" id="home">
+  const found = Array.from(cards).some(function (card) {
+    return card.style.display !== "none";
+  });
+  noResult.style.display = found ? "none" : "";
 
-      <div class="top">
-        <h1 class="brand-name">BENZON</h1>
-      </div>
+  searchInput.blur();
+  document.querySelector("#shop").scrollIntoView({ behavior: "smooth" });
+}
 
-      <div class="search">
-      <input type="text" placeholder="Search on Benzon"><button type="submit"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg></button>
-      </div>
+searchInput.addEventListener("input", function () {
+  noResult.style.display = "none";
+  searchProducts();
+});
+searchButton.addEventListener("click", goToResults);
+searchInput.addEventListener("keydown", function (event) {
+  if (event.key === "Enter") goToResults();
+});
 
-    </header>
+// ===== 3. PLAY ONE VIDEO AT A TIME =====
+videos.forEach(function (video) {
+  video.addEventListener("play", function () {
+    videos.forEach(function (other) {
+      if (other !== video) other.pause();
+    });
+  });
+});
 
-    <div class="whatsApp">
-        <p>CONTACT TO ORDER : <a href="https://wa.me/2349043151071">WhatsApp</a></p>
-    </div>
+// ===== 4. HIGHLIGHT THE TAPPED NAV BUTTON =====
+function highlight(item) {
+  navItems.forEach(function (i) {
+    i.classList.remove("active");
+  });
+  item.classList.add("active");
+}
 
-    <section class="page" id="homePage">
+navItems.forEach(function (item) {
+  item.addEventListener("click", function () {
+    highlight(item);
+  });
+});
 
-        <div class="banner">
+// ===== 5. CREATE THE CART BOX =====
+let cart = JSON.parse(localStorage.getItem("cart")) || [];
 
-            <div class="banner-text">
-                <p>NEW COLLECTION</p>
+const badge = document.createElement("span");
+badge.className = "cart-badge";
+cartLink.appendChild(badge);
 
-                <h2>Quality Items That<br>Speak For You.</h2>
+const cartBox = document.createElement("div");
+cartBox.className = "cart-box";
+cartBox.innerHTML =
+  '<button class="cart-close">✕ Close</button>' +
+  "<h2>Your Cart</h2>" +
+  '<div class="cart-list"></div>' +
+  '<h3 class="cart-total"></h3>' +
+  '<input class="cust-name" placeholder="Your Name">' +
+  '<p class="cart-question">How would you like to get your package?</p>' +
+  '<label class="cart-option"><input type="radio" name="method" value="delivery">' +
+  '<span><strong>🚚 Deliver it to me</strong><small>We bring it to your address in Asaba</small></span></label>' +
+  '<label class="cart-option"><input type="radio" name="method" value="pickup">' +
+  '<span><strong>🛍️ I will pick it up</strong><small>Collect it at Marble Hill</small></span></label>' +
+  '<input class="cust-address" placeholder="Delivery Address in Asaba" style="display: none">' +
+  '<button type="button" class="cust-location" style="display: none"></button>' +
+  '<p class="cart-location-note" style="display: none; margin: 0 0 12px; text-align: center; color: #666; font-size: 13px">Helps us deliver faster.</p>' +
+  '<button class="cart-send">Checkout on WhatsApp</button>' +
+  '<p class="cart-note">Pay before delivery or pickup. We will confirm your order on WhatsApp.</p>';
+document.body.appendChild(cartBox);
 
+const cartList = cartBox.querySelector(".cart-list");
+const cartTotal = cartBox.querySelector(".cart-total");
+const addressInput = cartBox.querySelector(".cust-address");
 
-                <a href="#shop" class="shop-now">Shop Now</a>
-            </div>
+// The customer chooses to share where they are, only for delivery
+const locationButton = cartBox.querySelector(".cust-location");
+locationButton.style.cssText += "; width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #111; border-radius: 8px; background: white; color: #111; font-size: 15px;";
+let customerLocation = null;
+const locationNote = cartBox.querySelector(".cart-location-note");
+const arrowIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="vertical-align: -4px; margin-right: 8px"><path d="M21 3 3 10.5v1l7.3 2.2 2.2 7.3h1z"/></svg>';
 
-        </div>
-        <span class="badge">✅ Available in Asaba<br>✅ Pickup in Marble Hill / Pay before delivery</span>
-        <div class="heading" id="shop">
-            <h2>Trending Now 🔥</h2>
-        </div>
-    
-    </section>                
+function resetLocation() {
+  customerLocation = null;
+  locationButton.innerHTML = arrowIcon + "Share my location";
+}
+resetLocation();
 
-    <div class="products">
+locationButton.addEventListener("click", function () {
+  if (!navigator.geolocation) return alert("Your phone cannot share location here");
+  locationButton.textContent = "Getting your location...";
 
-          <div class="product-grid">
-              
+  function found(position) {
+    customerLocation = position.coords.latitude.toFixed(6) + "," + position.coords.longitude.toFixed(6);
+    locationButton.textContent = "✅ Location added";
+  }
+  function failed(error) {
+    resetLocation();
+    alert(error.code === 1
+      ? "Location is blocked. Tap the icon beside the web address, open Permissions, allow Location, then reload"
+      : "Could not find you yet. Check that Location is on, then try again");
+  }
 
-          </div>
+  // Try the exact GPS spot first. If that is too slow (indoors), use the network location
+  navigator.geolocation.getCurrentPosition(found, function (error) {
+    if (error.code === 1) return failed(error);
+    navigator.geolocation.getCurrentPosition(found, failed, { enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 });
+  }, { enableHighAccuracy: true, timeout: 15000 });
+});
+
+// Show the address box only for delivery
+cartBox.querySelectorAll('input[name="method"]').forEach(function (choice) {
+  choice.addEventListener("change", function () {
+    addressInput.style.display = choice.value === "delivery" ? "" : "none";
+    locationButton.style.display = choice.value === "delivery" ? "" : "none";
+    locationNote.style.display = locationButton.style.display;
+  });
+});
+
+// ===== 6. SHOW WHAT IS IN THE CART =====
+function getTotal() {
+  let total = 0;
+  cart.forEach(function (item) {
+    total += item.price;
+  });
+  return total;
+}
+
+function showCart() {
+  localStorage.setItem("cart", JSON.stringify(cart));
+  cartList.innerHTML = "";
+
+  cart.forEach(function (item, index) {
+    const row = document.createElement("div");
+    row.className = "cart-item";
+    row.innerHTML = "<img><div><p></p><p></p></div>";
+    row.querySelector("img").src = item.image;
+    const lines = row.querySelectorAll("p");
+    lines[0].textContent = item.name;
+    lines[1].textContent = "₦" + item.price.toLocaleString();
+
+    const remove = document.createElement("button");
+    remove.className = "cart-remove";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", function () {
+      cart.splice(index, 1);
+      showCart();
+    });
+
+    row.querySelector("div").appendChild(remove);
+    cartList.appendChild(row);
+  });
+
+  cartTotal.textContent = "Total: ₦" + getTotal().toLocaleString();
+  badge.textContent = cart.length;
+  badge.style.display = cart.length > 0 ? "" : "none";
+}
+
+// ===== 7. ADD TO CART BUTTONS =====
+cards.forEach(function (card) {
+  const button = document.createElement("button");
+  button.className = "buy-btn add-btn";
+  button.textContent = "Add to Cart";
+
+  button.addEventListener("click", function () {
+    const name = card.querySelector("h3").textContent;
+    const priceText = card.querySelector(".price").textContent;
+    const price = Number(priceText.replace(/\D/g, ""));
+    const image = card.querySelector("img").getAttribute("src");
+
+    const alreadyAdded = cart.some(function (item) {
+      return item.name === name;
+    });
+    if (alreadyAdded) {
+      alert("This item is already in your cart");
+      return;
+    }
+    cart.push({ name: name, price: price, image: image });
+    showCart();
+  });
+
+  card.appendChild(button);
+});
+
+// ===== 8. OPEN, CLOSE AND SEND THE CART =====
+cartLink.addEventListener("click", function (event) {
+  event.preventDefault();
+  if (cartBox.classList.contains("open")) return;
+  cartBox.classList.add("open");
+  history.pushState({ cart: true }, ""); // gives Back something to undo
+});
+
+cartBox.querySelector(".cart-close").addEventListener("click", function () {
+  history.back();
+});
+
+window.addEventListener("popstate", function () {
+  cartBox.classList.remove("open");
+  highlight(location.hash === "#shop" ? navItems[1] : navItems[0]);
+});
+
+cartBox.querySelector(".cart-send").addEventListener("click", function () {
+  if (cart.length === 0) {
+    alert("Your cart is empty");
+    return;
+  }
   
-    </div>    
+    if (typeof benzonSession !== "function" || !benzonSession()) {
+    alert("Please log in or create an account to order");
+    window.location.href = "account.html";
+    return;
+  }
 
+  const customer = cartBox.querySelector(".cust-name").value.trim();
+  if (customer === "") {
+    alert("Please enter your name");
+    return;
+  }
 
-    <nav class="bottom-nav">
+  const choice = cartBox.querySelector('input[name="method"]:checked');
+  if (!choice) {
+    alert("Please choose delivery or pickup");
+    return;
+  }
+  const delivery = choice.value === "delivery";
+  const address = addressInput.value.trim();
+  if (delivery && address === "") {
+    alert("Please enter your delivery address");
+    return;
+  }
 
-      <a href="#homePage" class="nav-item active">
-      <svg viewBox="0 0 100 100" class="home-icon">
-      <path
-    d="M50 5 L5 43 Q2 46 7 46 H13 V88 Q13 95 20 95 H39 V62 Q39 58 43 58 H57 Q61 58 61 62 V95 H80 Q87 95 87 88 V46 H93 Q98 46 95 43 Z"
-    fill-rule="evenodd"/>
-      </svg>
-      <span>Home</span></a>
+  if (delivery && !customerLocation) {
+    alert("Please tap Share my location so we can deliver to you");
+    return;
+  }
 
-      <a href="#shop" class="nav-item">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M5 8h14l1 13H4L5 8Z"/>
-      <path d="M8 9V6a4 4 0 0 1 8 0v3"/>
-      <path d="M8 13c2.5 3 5.5 3 8 0"/>
-      </svg>
-      <span>Shop</span></a>
-
-      <a href="#cart" class="nav-item">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M2 3h2l3 13h12l3-10H5"/>
-      <path d="M7 16 5.5 19h13"/>
-      <circle cx="9" cy="21" r="1"/>
-      <circle cx="18" cy="21" r="1"/>
-      </svg> 
-      <span>Cart</span></a>
-
-      <a href="account.html" class="nav-item">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="7" r="4"/>
-      <path d="M3 21c0-5 3.5-8 9-8s9 3 9 8H3Z"/>
-      </svg>
-      <span>Profile</span></a>
-
-    </nav>
+  let message = "I want to buy:\n";
+  cart.forEach(function (item) {
+    message += "- " + item.name + " - ₦" + item.price.toLocaleString() + "\n";
+  });
+  message += "Total: ₦" + getTotal().toLocaleString();
+  message += "\nName: " + customer;
+  message += delivery
+    ? "\nDelivery to: " + address
+    : "\nI will pick it up at Marble Hill";
+  const spot = delivery ? customerLocation : null;
+  if (spot) message += "\nMy location: https://maps.google.com/?q=" + spot;
     
-  </body>
-</html>
+      // Save the order to Supabase
+  fetch("https://zordwmhdfgchskgagmjx.supabase.co/rest/v1/orders", {
+    method: "POST",
+    keepalive: true, // finishes even while WhatsApp opens
+        headers: Object.assign(
+      {
+        apikey: "sb_publishable_WxXkjDmY5byz48rmcsxnyQ_JoC_IRWl",
+        "Content-Type": "application/json",
+        Prefer: "return=minimal"
+      },
+      typeof benzonSession === "function" && benzonSession()
+        ? { Authorization: "Bearer " + benzonSession().access_token }
+        : {}
+    ),
+    body: JSON.stringify({
+      customer_name: customer,
+      method: choice.value,
+      address: delivery ? address : null,
+      items: cart,
+      total: getTotal(),
+      location: spot || undefined // left out when not shared
+    })
+  });
+    
+      // Empty the cart and reset the form
+  cart = [];
+  showCart();
+  cartBox.querySelector(".cust-name").value = "";
+  addressInput.value = "";
+  addressInput.style.display = "none";
+  locationButton.style.display = "none";
+  locationNote.style.display = "none";
+  resetLocation();
+  choice.checked = false;
+  cartBox.classList.remove("open");
+  highlight(navItems[0]);
+
+  window.location.href =
+    "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
+});
+
+showCart();
+
+// ===== 9. PRODUCT PAGE WHEN YOU TAP AN IMAGE =====
+const viewer = document.createElement("div");
+viewer.className = "viewer";
+viewer.innerHTML =
+  '<button class="viewer-back">← Back</button>' +
+  '<div class="viewer-photo"><img alt=""></div>' +
+  '<div class="viewer-info">' +
+  "<h2></h2>" +
+  '<p>Brand: <span class="viewer-brand"></span></p>' +
+  '<p class="viewer-price"></p>' +
+  '<button class="buy-btn viewer-add">Add to Cart</button>' +
+  "</div>";
+document.body.appendChild(viewer);
+
+const viewerAdd = viewer.querySelector(".viewer-add");
+let openCard = null;
+
+cards.forEach(function (card) {
+  const img = card.querySelector(".product-media img");
+
+  img.addEventListener("click", function () {
+    openCard = card;
+    viewer.querySelector("img").src = img.src;
+    viewer.querySelector("img").alt = img.alt;
+    viewer.querySelector("h2").textContent = card.querySelector("h3").textContent;
+    viewer.querySelector(".viewer-brand").textContent = card.dataset.brand || "Benzon";
+    viewer.querySelector(".viewer-price").textContent = card.querySelector(".price").textContent;
+    viewerAdd.textContent = "Add to Cart";
+    viewer.classList.add("open");
+    history.pushState({ viewer: true }, "");
+  });
+});
+
+viewerAdd.addEventListener("click", function () {
+  openCard.querySelector(".add-btn").click();
+  viewerAdd.textContent = "Added ✓";
+});
+
+viewer.querySelector(".viewer-back").addEventListener("click", function () {
+  history.back();
+});
+
+window.addEventListener("popstate", function () {
+  viewer.classList.remove("open");
+});
+
+window.addEventListener("pageshow", function () {
+  highlight(location.hash === "#shop" ? navItems[1] : navItems[0]);
+});
+
+cartLink.addEventListener("click", function () {
+  const saved = JSON.parse(localStorage.getItem("benzonProfile")) || {};
+  const nameBox = cartBox.querySelector(".cust-name");
+  if (!nameBox.value) nameBox.value = saved.name || "";
+  if (!addressInput.value) addressInput.value = saved.address || "";
+});
+
+if (location.hash === "#cart") {
+  history.replaceState(null, "", location.pathname);
+  cartLink.click();
+}
