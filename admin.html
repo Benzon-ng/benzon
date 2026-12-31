@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Benzon Admin</title>
-<link rel="icon" href="favicon.png">
 <style>
   * { box-sizing: border-box; font-family: Arial, sans-serif; }
   body { margin: 0; padding: 15px; background: #f1f1f1; }
@@ -66,8 +65,10 @@
     </div>
     <h2 id="usersTitle">Customers</h2>
     <div id="users"></div>
-    <h2>Orders</h2>
-    <div id="orders"></div>
+    <h2>Live orders</h2>
+    <div id="liveOrders"></div>
+    <h2>Previous orders</h2>
+    <div id="previousOrders"></div>
   </div>
 
 <script>
@@ -113,12 +114,15 @@ function makeTable(box, headings) {
 // Show only the rows whose name matches the search box
 function filterNames() {
   const words = document.getElementById("search").value.trim().toLowerCase();
-  document.querySelectorAll("#users tbody tr, #orders tbody tr").forEach(function (row) {
-    row.style.display = row.dataset.name.includes(words) ? "" : "none";
-  });
-  const note = document.getElementById("noMatch");
-  if (note) note.hidden = Array.from(document.querySelectorAll("#orders tbody tr")).some(function (row) {
-    return row.style.display !== "none";
+  ["users", "liveOrders", "previousOrders"].forEach(function (id) {
+    let found = false;
+    document.querySelectorAll("#" + id + " tbody tr").forEach(function (row) {
+      const match = row.dataset.name.includes(words);
+      row.style.display = match ? "" : "none";
+      if (match) found = true;
+    });
+    const note = document.querySelector("#" + id + " .noMatch");
+    if (note) note.hidden = found;
   });
 }
 document.getElementById("search").addEventListener("input", filterNames);
@@ -143,12 +147,24 @@ function receivedCell(row, order) {
       });
       if (!rows.length) throw new Error("Not saved. Run the SQL code in Supabase first");
       cell.textContent = "✅ Yes";
+      await loadOrders(); // move it down to Previous orders
     } catch (error) {
       box.checked = false;
       box.disabled = false;
       alert(error.message);
     }
   });
+}
+
+// Address, with a map link if the customer shared their location
+function addressCell(row, order) {
+  const cell = add(row, "td", order.address || "-");
+  if (/^-?\d+\.\d+,-?\d+\.\d+$/.test(order.location || "")) {
+    add(cell, "br");
+    const link = add(cell, "a", "📍 Open map");
+    link.href = "https://www.google.com/maps/dir/?api=1&destination=" + order.location;
+    link.target = "_blank";
+  }
 }
 
 function phoneCell(row, phone) {
@@ -269,16 +285,34 @@ async function showPanel() {
     add(row, "td", new Date(u.joined).toLocaleDateString());
   });
 
-  const orders = await api("orders?select=*&order=created_at.desc&limit=50");
-  const orderBox = document.getElementById("orders");
+  lastOrders = "";
+  await loadOrders();
+}
+
+let lastOrders = "";
+
+// Orders not yet received are "live". Received ones move to "previous"
+async function loadOrders() {
+  const live = await api("orders?select=*&received=not.is.true&order=created_at.desc");
+  const previous = await api("orders?select=*&received=is.true&order=created_at.desc&limit=50");
+  const now = JSON.stringify([live, previous]);
+  if (now === lastOrders) return; // nothing changed
+  lastOrders = now;
+  drawOrders("liveOrders", live, "No live orders");
+  drawOrders("previousOrders", previous, "No previous orders");
+  filterNames();
+}
+
+function drawOrders(id, orders, emptyText) {
+  const box = document.getElementById(id);
   if (orders.length === 0) {
-    orderBox.textContent = "No orders yet";
-    filterNames();
+    box.textContent = "";
+    add(box, "p", emptyText);
     return;
   }
-  const orderRows = makeTable(orderBox, ["Name", "Date", "Phone", "Email", "Items", "Received", "Method", "Address", "Total"]);
+  const rows = makeTable(box, ["Name", "Date", "Phone", "Email", "Items", "Received", "Method", "Address", "Total"]);
   orders.forEach(function (o) {
-    const row = add(orderRows, "tr");
+    const row = add(rows, "tr");
     row.dataset.name = String(o.customer_name || "").toLowerCase();
     add(row, "td", o.customer_name);
     add(row, "td", new Date(o.created_at).toLocaleString());
@@ -290,12 +324,17 @@ async function showPanel() {
     }).join("\n")).className = "items";
     receivedCell(row, o);
     add(row, "td", o.method);
-    add(row, "td", o.address || "-");
+    addressCell(row, o);
     add(row, "td", "₦" + o.total.toLocaleString());
   });
-  add(orderBox, "p", "No orders from this customer").id = "noMatch";
-  filterNames();
+  add(box, "p", "No orders from this customer").className = "noMatch";
+  box.querySelector(".noMatch").hidden = true;
 }
+
+// Check for new orders and received ticks every 30 seconds
+setInterval(function () {
+  if (token && !panel.hidden) loadOrders().catch(function () {});
+}, 30000);
 
 document.getElementById("addForm").addEventListener("submit", async function (event) {
   event.preventDefault();
