@@ -13,6 +13,11 @@
   .card { background: white; padding: 14px; border-radius: 12px; margin-bottom: 10px; }
   .card p { margin: 4px 0; }
   [hidden] { display: none; }
+  .search { display: flex; align-items: center; background: white; border: 1px solid #ddd; border-radius: 50px; margin-top: 20px; padding: 4px 12px 4px 8px; }
+  .search input { flex: 1; min-width: 0; margin: 0; border: none; background: none; outline: none; }
+  .search button { background: none; padding: 8px; display: flex; }
+  .search svg { width: 28px; height: 28px; fill: none; stroke: #111; stroke-width: 2; stroke-linecap: round; }
+  td input[type="checkbox"] { width: 22px; height: 22px; margin: 0 6px 0 0; vertical-align: middle; accent-color: green; }
   .scroll { overflow-x: auto; background: white; border-radius: 12px; margin-bottom: 10px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 10px 12px; text-align: left; vertical-align: top; white-space: nowrap; border-bottom: 1px solid #eee; }
@@ -54,6 +59,10 @@
     </form>
     <h2>Products</h2>
     <div id="products"></div>
+    <div class="search">
+      <input id="search" type="text" placeholder="Search customer name">
+      <button type="button" aria-label="Search" onclick="filterNames()"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg></button>
+    </div>
     <h2 id="usersTitle">Customers</h2>
     <div id="users"></div>
     <h2>Orders</h2>
@@ -98,6 +107,47 @@ function makeTable(box, headings) {
   const head = add(add(table, "thead"), "tr");
   headings.forEach(function (h) { add(head, "th", h); });
   return add(table, "tbody");
+}
+
+// Show only the rows whose name matches the search box
+function filterNames() {
+  const words = document.getElementById("search").value.trim().toLowerCase();
+  document.querySelectorAll("#users tbody tr, #orders tbody tr").forEach(function (row) {
+    row.style.display = row.dataset.name.includes(words) ? "" : "none";
+  });
+  const note = document.getElementById("noMatch");
+  if (note) note.hidden = Array.from(document.querySelectorAll("#orders tbody tr")).some(function (row) {
+    return row.style.display !== "none";
+  });
+}
+document.getElementById("search").addEventListener("input", filterNames);
+
+// Lets the admin tick "Received" when the customer forgot to
+function receivedCell(row, order) {
+  const cell = add(row, "td");
+  if (order.received) { cell.textContent = "✅ Yes"; return; }
+  const label = add(cell, "label");
+  const box = add(label, "input");
+  box.type = "checkbox";
+  add(label, "span", "Not yet");
+  box.addEventListener("change", async function () {
+    if (!confirm("Mark " + order.customer_name + "'s order as received? You can't undo this.")) {
+      box.checked = false;
+      return;
+    }
+    box.disabled = true;
+    try {
+      const rows = await api("orders?id=eq." + order.id, {
+        method: "PATCH", body: JSON.stringify({ received: true })
+      });
+      if (!rows.length) throw new Error("Not saved. Run the SQL code in Supabase first");
+      cell.textContent = "✅ Yes";
+    } catch (error) {
+      box.checked = false;
+      box.disabled = false;
+      alert(error.message);
+    }
+  });
 }
 
 function phoneCell(row, phone) {
@@ -208,10 +258,10 @@ async function showPanel() {
   });
 
   const users = await api("rpc/admin_users", { method: "POST", body: "{}" });
-  document.getElementById("usersTitle").textContent = "Customers (" + users.length + ")";
   const userRows = makeTable(document.getElementById("users"), ["Name", "Phone", "Email", "Joined"]);
   users.forEach(function (u) {
     const row = add(userRows, "tr");
+    row.dataset.name = (u.name || "No name").toLowerCase();
     add(row, "td", u.name || "No name");
     phoneCell(row, u.phone);
     add(row, "td", u.email);
@@ -222,24 +272,28 @@ async function showPanel() {
   const orderBox = document.getElementById("orders");
   if (orders.length === 0) {
     orderBox.textContent = "No orders yet";
+    filterNames();
     return;
   }
-  const orderRows = makeTable(orderBox, ["Date", "Name", "Phone", "Items", "Total", "Received", "Method", "Address", "Email"]);
+  const orderRows = makeTable(orderBox, ["Name", "Date", "Phone", "Email", "Items", "Received", "Method", "Address", "Total"]);
   orders.forEach(function (o) {
     const row = add(orderRows, "tr");
-    add(row, "td", new Date(o.created_at).toLocaleString());
+    row.dataset.name = String(o.customer_name || "").toLowerCase();
     add(row, "td", o.customer_name);
+    add(row, "td", new Date(o.created_at).toLocaleString());
     phoneCell(row, o.phone);
+    add(row, "td", o.email || "No account");
     const items = Array.isArray(o.items) ? o.items : [];
     add(row, "td", items.map(function (item) {
       return item.name + " ₦" + Number(item.price).toLocaleString();
     }).join("\n")).className = "items";
-    add(row, "td", "₦" + o.total.toLocaleString());
-    add(row, "td", o.received ? "✅ Yes" : "Not yet");
+    receivedCell(row, o);
     add(row, "td", o.method);
     add(row, "td", o.address || "-");
-    add(row, "td", o.email || "No account");
+    add(row, "td", "₦" + o.total.toLocaleString());
   });
+  add(orderBox, "p", "No orders from this customer").id = "noMatch";
+  filterNames();
 }
 
 document.getElementById("addForm").addEventListener("submit", async function (event) {
