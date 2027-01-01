@@ -230,8 +230,9 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
   }
   
     if (typeof benzonSession !== "function" || !benzonSession()) {
-    alert("Please log in or create an account to order");
-    window.location.href = "account.html";
+    alert("Please log in or create an account to order", function () {
+      window.location.href = "account.html";
+    });
     return;
   }
 
