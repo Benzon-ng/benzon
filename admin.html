@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Benzon Admin</title>
 <link rel="icon" href="favicon.png">
+<title>Benzon Admin</title>
 <style>
+  #products .card textarea { grid-column: 1 / -1; margin: 0; }
+  textarea { width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 14px; font: inherit; border: 1px solid #ccc; border-radius: 10px; resize: vertical; }
   * { box-sizing: border-box; font-family: Arial, sans-serif; }
   body { margin: 0; padding: 15px; background: #f1f1f1; }
   input, button { font-size: 16px; padding: 12px; border-radius: 8px; border: 1px solid #ccc; }
@@ -56,6 +58,7 @@
       <input id="newVideo" type="file" accept="video/*">
       <input id="newName" placeholder="Product Name" required>
       <input id="newPrice" type="number" placeholder="Product Price" min="1" required>
+      <textarea id="newDetails" rows="3" placeholder="Details, e.g. Size: M, L  Colour: Black"></textarea>
       <button id="addButton">Add to shop</button>
     </form>
     <h2>Products</h2>
@@ -277,15 +280,23 @@ async function showPanel() {
     const input = add(card, "input");
     input.type = "number";
     input.value = p.price;
-    const save = add(card, "button", "Save price");
+    const details = add(card, "textarea");
+    details.rows = 3;
+    details.placeholder = "Details, e.g. Size: M, L  Colour: Black";
+    details.value = p.details || "";
+    const save = add(card, "button", "Save");
     save.addEventListener("click", async function () {
       const price = Number(input.value);
       if (!Number.isInteger(price) || price <= 0) return alert("Enter a valid price");
+      const changes = { price: price };
+      const text = details.value.trim();
+      if (text !== (p.details || "")) changes.details = text;
       try {
         const rows = await api("products?id=eq." + p.id, {
           method: "PATCH",
-          body: JSON.stringify({ price: price })
+          body: JSON.stringify(changes)
         });
+        if (rows.length) p.details = text;
         alert(rows.length ? "Saved" : "Not saved");
       } catch (error) {
         alert(error.message);
@@ -409,7 +420,10 @@ document.getElementById("addForm").addEventListener("submit", async function (ev
     if (video) videoUrl = await upload(video);
     await api("products", {
       method: "POST",
-      body: JSON.stringify({ name: name, price: price, image: image, video: videoUrl })
+      body: JSON.stringify({
+        name: name, price: price, image: image, video: videoUrl,
+        details: document.getElementById("newDetails").value.trim() || undefined
+      })
     });
     form.reset();
     alert("Added to your shop");
