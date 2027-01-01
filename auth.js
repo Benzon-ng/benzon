@@ -58,3 +58,35 @@ async function refreshSession() {
 }
 
 const sessionReady = refreshSession();
+
+// ===== BENZON POP-UP =====
+// Replaces the browser's pop-up, which always shows the web address
+window.alert = function (message, whenClosed) {
+  const shade = document.createElement("div");
+  shade.className = "benzon-popup";
+  shade.style.cssText = "position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 20px; font-family: Arial, sans-serif;";
+
+  const box = document.createElement("div");
+  box.style.cssText = "background: white; color: black; border-radius: 16px; padding: 22px; width: 100%; max-width: 340px; text-align: left;";
+
+  const title = document.createElement("h3");
+  title.textContent = "Benzon says";
+  title.style.cssText = "margin: 0 0 12px; font-size: 20px;";
+
+  const text = document.createElement("p");
+  text.textContent = message;
+  text.style.cssText = "margin: 0 0 20px; font-size: 16px; line-height: 1.4;";
+
+  const ok = document.createElement("button");
+  ok.type = "button";
+  ok.textContent = "OK";
+  ok.style.cssText = "width: 100%; margin: 0; padding: 12px; border: none; border-radius: 8px; background: black; color: white; font-size: 16px; font-weight: bold;";
+  ok.addEventListener("click", function () {
+    shade.remove();
+    if (typeof whenClosed === "function") whenClosed();
+  });
+
+  box.append(title, text, ok);
+  shade.appendChild(box);
+  document.body.appendChild(shade);
+};
