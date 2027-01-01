@@ -72,6 +72,52 @@
   </div>
 
 <script>
+// ===== BENZON POP-UPS =====
+// Replace the browser's boxes, which always show the web address
+function popup(message, buttons) {
+  const shade = document.createElement("div");
+  shade.className = "benzon-popup";
+  shade.style.cssText = "position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 20px;";
+  const box = document.createElement("div");
+  box.style.cssText = "background: white; color: black; border-radius: 16px; padding: 22px; width: 100%; max-width: 340px;";
+  const title = document.createElement("h3");
+  title.textContent = "Benzon says";
+  title.style.cssText = "margin: 0 0 12px; font-size: 20px;";
+  const text = document.createElement("p");
+  text.textContent = message;
+  text.style.cssText = "margin: 0 0 20px; font-size: 16px; line-height: 1.4;";
+  const row = document.createElement("div");
+  row.style.cssText = "display: flex; gap: 10px;";
+  buttons.forEach(function (b) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = b.label;
+    button.style.cssText = "flex: 1;" + (b.plain ? " background: #ddd; color: black;" : "");
+    button.addEventListener("click", function () {
+      shade.remove();
+      if (b.run) b.run();
+    });
+    row.appendChild(button);
+  });
+  box.append(title, text, row);
+  shade.appendChild(box);
+  document.body.appendChild(shade);
+}
+
+window.alert = function (message) {
+  popup(message, [{ label: "OK" }]);
+};
+
+// Same box with Cancel and OK. Use with "await"
+function benzonConfirm(message) {
+  return new Promise(function (resolve) {
+    popup(message, [
+      { label: "Cancel", plain: true, run: function () { resolve(false); } },
+      { label: "OK", run: function () { resolve(true); } }
+    ]);
+  });
+}
+
 const base = "https://zordwmhdfgchskgagmjx.supabase.co";
 const key = "sb_publishable_WxXkjDmY5byz48rmcsxnyQ_JoC_IRWl";
 let token = sessionStorage.getItem("adminToken");
@@ -136,7 +182,7 @@ function receivedCell(row, order) {
   box.type = "checkbox";
   add(label, "span", "Not yet");
   box.addEventListener("change", async function () {
-    if (!confirm("Mark " + order.customer_name + "'s order as received? You can't undo this.")) {
+    if (!(await benzonConfirm("Mark " + order.customer_name + "'s order as received? You can't undo this."))) {
       box.checked = false;
       return;
     }
@@ -263,7 +309,7 @@ async function showPanel() {
     sold.style.background = "#c62828";
     sold.style.marginLeft = "8px";
     sold.addEventListener("click", async function () {
-      if (!confirm("Remove " + p.name + " from your shop?")) return;
+      if (!(await benzonConfirm("Remove " + p.name + " from your shop?"))) return;
       try {
         const rows = await api("products?id=eq." + p.id, { method: "DELETE" });
         if (!rows.length) return alert("Not removed");
