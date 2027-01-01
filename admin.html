@@ -161,8 +161,10 @@ function addressCell(row, order) {
   const cell = add(row, "td", order.address || "-");
   if (/^-?\d+\.\d+,-?\d+\.\d+$/.test(order.location || "")) {
     add(cell, "br");
-    const link = add(cell, "a", "📍 Open map");
+    const link = add(cell, "a");
+    link.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="vertical-align: -2px; margin-right: 6px"><path d="M21 3 3 10.5v1l7.3 2.2 2.2 7.3h1z"/></svg>Open map';
     link.href = "https://www.google.com/maps/dir/?api=1&destination=" + order.location;
+    link.style.textDecoration = "none"; // no underline
     link.target = "_blank";
   }
 }
