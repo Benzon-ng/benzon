@@ -86,6 +86,7 @@ cartBox.innerHTML =
   '<span><strong>🚚 Deliver it to me</strong><small>We bring it to your address in Asaba</small></span></label>' +
   '<label class="cart-option"><input type="radio" name="method" value="pickup">' +
   '<span><strong>🛍️ I will pick it up</strong><small>Collect it at Marble Hill</small></span></label>' +
+  '<a class="cart-delivery-info" href="delivery.html" style="display: none; text-decoration: none; text-align: center; color: #111; font-weight: bold; margin: 4px 0 12px">🚚 Delivery info</a>' +
   '<input class="cust-address" placeholder="Delivery Address in Asaba" style="display: none">' +
   '<button type="button" class="cust-location" style="display: none"></button>' +
   '<p class="cart-location-note" style="display: none; margin: 0 0 12px; text-align: center; color: #666; font-size: 13px">Helps us deliver faster.</p>' +
@@ -102,6 +103,7 @@ const locationButton = cartBox.querySelector(".cust-location");
 locationButton.style.cssText += "; width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #111; border-radius: 8px; background: white; color: #111; font-size: 15px;";
 let customerLocation = null;
 const locationNote = cartBox.querySelector(".cart-location-note");
+const deliveryLink = cartBox.querySelector(".cart-delivery-info");
 const arrowIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="vertical-align: -4px; margin-right: 8px"><path d="M21 3 3 10.5v1l7.3 2.2 2.2 7.3h1z"/></svg>';
 
 function resetLocation() {
@@ -138,6 +140,7 @@ cartBox.querySelectorAll('input[name="method"]').forEach(function (choice) {
     addressInput.style.display = choice.value === "delivery" ? "" : "none";
     locationButton.style.display = choice.value === "delivery" ? "" : "none";
     locationNote.style.display = locationButton.style.display;
+    deliveryLink.style.display = choice.value === "delivery" ? "block" : "none";
   });
 });
 
@@ -303,6 +306,7 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
   addressInput.style.display = "none";
   locationButton.style.display = "none";
   locationNote.style.display = "none";
+  deliveryLink.style.display = "none";
   resetLocation();
   choice.checked = false;
   cartBox.classList.remove("open");
