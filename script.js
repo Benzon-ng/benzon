@@ -327,6 +327,7 @@ viewer.innerHTML =
   '<div class="viewer-info">' +
   "<h2></h2>" +
   '<p>Brand: <span class="viewer-brand"></span></p>' +
+  '<p class="viewer-details" style="white-space: pre-line"></p>' +
   '<p class="viewer-price"></p>' +
   '<button class="buy-btn viewer-add">Add to Cart</button>' +
   "</div>";
@@ -344,6 +345,7 @@ cards.forEach(function (card) {
     viewer.querySelector("img").alt = img.alt;
     viewer.querySelector("h2").textContent = card.querySelector("h3").textContent;
     viewer.querySelector(".viewer-brand").textContent = card.dataset.brand || "Benzon";
+    viewer.querySelector(".viewer-details").textContent = card.dataset.details || "";
     viewer.querySelector(".viewer-price").textContent = card.querySelector(".price").textContent;
     viewerAdd.textContent = "Add to Cart";
     viewer.classList.add("open");
