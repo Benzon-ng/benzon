@@ -145,6 +145,11 @@ cartBox.querySelectorAll('input[name="method"]').forEach(function (choice) {
 });
 
 // ===== 6. SHOW WHAT IS IN THE CART =====
+// The product name, plus the colour or style the customer picked
+function fullName(item) {
+  return item.option ? item.name + " (" + item.option + ")" : item.name;
+}
+
 function getTotal() {
   let total = 0;
   cart.forEach(function (item) {
@@ -163,7 +168,7 @@ function showCart() {
     row.innerHTML = "<img><div><p></p><p></p></div>";
     row.querySelector("img").src = item.image;
     const lines = row.querySelectorAll("p");
-    lines[0].textContent = item.name;
+    lines[0].textContent = fullName(item);
     lines[1].textContent = "₦" + item.price.toLocaleString();
 
     const remove = document.createElement("button");
@@ -184,26 +189,39 @@ function showCart() {
 }
 
 // ===== 7. ADD TO CART BUTTONS =====
+// The other colours or styles added to a product
+function getOptions(card) {
+  return JSON.parse(card.dataset.options || "[]");
+}
+
+function addToCart(card, option) {
+  const name = card.querySelector("h3").textContent;
+  const priceText = card.querySelector(".price").textContent;
+  const price = Number(priceText.replace(/\D/g, ""));
+  const image = option ? option.image : card.querySelector("img").getAttribute("src");
+  const optionName = option ? option.name : undefined;
+
+  const alreadyAdded = cart.some(function (item) {
+    return item.name === name && item.option === optionName;
+  });
+  if (alreadyAdded) {
+    alert("This item is already in your cart");
+    return false;
+  }
+  cart.push({ name: name, price: price, image: image, option: optionName });
+  showCart();
+  return true;
+}
+
 cards.forEach(function (card) {
   const button = document.createElement("button");
   button.className = "buy-btn add-btn";
   button.textContent = "Add to Cart";
 
   button.addEventListener("click", function () {
-    const name = card.querySelector("h3").textContent;
-    const priceText = card.querySelector(".price").textContent;
-    const price = Number(priceText.replace(/\D/g, ""));
-    const image = card.querySelector("img").getAttribute("src");
-
-    const alreadyAdded = cart.some(function (item) {
-      return item.name === name;
-    });
-    if (alreadyAdded) {
-      alert("This item is already in your cart");
-      return;
-    }
-    cart.push({ name: name, price: price, image: image });
-    showCart();
+    // If there is something to choose, open the product so they can pick
+    if (getOptions(card).length) card.querySelector(".product-media img").click();
+    else addToCart(card);
   });
 
   card.appendChild(button);
@@ -264,7 +282,7 @@ cartBox.querySelector(".cart-send").addEventListener("click", function () {
 
   let message = "I want to buy:\n";
   cart.forEach(function (item) {
-    message += "- " + item.name + " - ₦" + item.price.toLocaleString() + "\n";
+    message += "- " + fullName(item) + " - ₦" + item.price.toLocaleString() + "\n";
   });
   message += "Total: ₦" + getTotal().toLocaleString();
   message += "\nName: " + customer;
@@ -324,6 +342,7 @@ viewer.className = "viewer";
 viewer.innerHTML =
   '<button class="viewer-back">← Back</button>' +
   '<div class="viewer-photo"><img alt=""></div>' +
+  '<div class="viewer-options" style="display: flex; gap: 8px; overflow-x: auto; padding: 10px 8px 0"></div>' +
   '<div class="viewer-info">' +
   "<h2></h2>" +
   '<p class="viewer-details" style="white-space: pre-line"></p>' +
@@ -333,15 +352,51 @@ viewer.innerHTML =
 document.body.appendChild(viewer);
 
 const viewerAdd = viewer.querySelector(".viewer-add");
+const viewerOptions = viewer.querySelector(".viewer-options");
 let openCard = null;
+let picked = null; // null means the first photo
+
+// Small pictures under the big one. Tap one to choose it
+function showOptions(card) {
+  viewerOptions.innerHTML = "";
+  const extras = getOptions(card);
+  viewerOptions.style.display = extras.length ? "flex" : "none";
+  if (!extras.length) return;
+
+  const first = card.querySelector(".product-media img").getAttribute("src");
+  [null].concat(extras).forEach(function (option, index) {
+    const choice = document.createElement("button");
+    choice.type = "button";
+    choice.style.cssText = "flex: 0 0 72px; padding: 2px; background: white; color: #111; border: 2px solid #ddd; border-radius: 10px; font-size: 12px; overflow: hidden;";
+    const small = document.createElement("img");
+    small.src = option ? option.image : first;
+    small.alt = option ? option.name : "First photo";
+    small.style.cssText = "display: block; width: 100%; height: 64px; object-fit: cover; border-radius: 7px;";
+    choice.appendChild(small);
+    if (option) choice.appendChild(document.createTextNode(option.name));
+    if (index === 0) choice.style.borderColor = "#111";
+
+    choice.addEventListener("click", function () {
+      picked = option;
+      viewer.querySelector(".viewer-photo img").src = small.src;
+      Array.from(viewerOptions.children).forEach(function (other) {
+        other.style.borderColor = other === choice ? "#111" : "#ddd";
+      });
+      if (!viewerAdd.disabled) viewerAdd.textContent = "Add to Cart";
+    });
+    viewerOptions.appendChild(choice);
+  });
+}
 
 cards.forEach(function (card) {
   const img = card.querySelector(".product-media img");
 
   img.addEventListener("click", function () {
     openCard = card;
-    viewer.querySelector("img").src = img.src;
-    viewer.querySelector("img").alt = img.alt;
+    picked = null;
+    showOptions(card);
+    viewer.querySelector(".viewer-photo img").src = img.src;
+    viewer.querySelector(".viewer-photo img").alt = img.alt;
     viewer.querySelector("h2").textContent = card.querySelector("h3").textContent;
     viewer.querySelector(".viewer-details").textContent = card.dataset.details || "";
     viewer.querySelector(".viewer-price").textContent = card.querySelector(".price").textContent;
@@ -352,8 +407,7 @@ cards.forEach(function (card) {
 });
 
 viewerAdd.addEventListener("click", function () {
-  openCard.querySelector(".add-btn").click();
-  viewerAdd.textContent = "Added ✓";
+  if (addToCart(openCard, picked)) viewerAdd.textContent = "Added ✓";
 });
 
 viewer.querySelector(".viewer-back").addEventListener("click", function () {
