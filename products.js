@@ -29,6 +29,7 @@ async function loadProducts() {
       const card = make("div", "product-card");
       card.dataset.brand = p.brand || "Benzon";
       card.dataset.details = p.details || "";
+      card.dataset.options = JSON.stringify(p.options || []);
       if (p.sold_out) card.dataset.sold = "yes";
 
       const media = make("div", "product-media");
