@@ -15,11 +15,11 @@ async function loadProducts() {
     const products = await response.json();
 
     // Remove sold or deleted items from the customer's cart
-    const names = products.filter(function (p) { return !p.sold_out; })
-      .map(function (p) { return p.name; });
+    const ids = products.filter(function (p) { return !p.sold_out; })
+      .map(function (p) { return String(p.id); });
     const saved = JSON.parse(localStorage.getItem("cart")) || [];
     localStorage.setItem("cart", JSON.stringify(saved.filter(function (item) {
-      return names.includes(item.name);
+      return ids.includes(item.id);
     })));
 
     const grid = document.querySelector(".product-grid");
@@ -30,6 +30,9 @@ async function loadProducts() {
       card.dataset.brand = p.brand || "Benzon";
       card.dataset.details = p.details || "";
       card.dataset.options = JSON.stringify(p.options || []);
+      card.dataset.max = p.max_qty || 10; // 10 if you did not set one
+      card.dataset.price = p.price;
+      card.dataset.id = p.id;
       if (p.sold_out) card.dataset.sold = "yes";
 
       const media = make("div", "product-media");
