@@ -25,7 +25,8 @@
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 10px 12px; text-align: left; vertical-align: top; white-space: nowrap; border-bottom: 1px solid #eee; }
   th { background: black; color: white; }
-  td.items { white-space: pre-line; }
+  .orderItem { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .orderItem img { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; }
   .picker { display: block; border: 2px dashed #bbb; border-radius: 14px; background: #fafafa; padding: 18px; text-align: center; margin-bottom: 14px; cursor: pointer; }
   .picker.filled { border-style: solid; border-color: #2e7d32; background: #f1f8f1; }
   .picker .icon { font-size: 32px; }
@@ -36,7 +37,22 @@
   #products .card p, #products .card input, #products .card button:first-of-type { grid-column: 1 / -1; }
   #products .card p { font-weight: bold; font-size: 18px; }
   #products .card input { margin: 0; }
+  #products .card label { grid-column: 1 / -1; font-size: 14px; color: #555; margin-bottom: -4px; }
   #products .card button { width: 100%; margin: 0 !important; }
+  #products .card .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+  #products .card .top p { flex: 1; min-width: 0; font-size: 20px; }
+  #products .card .top button.plus { width: 44px; height: 44px; flex: 0 0 44px; padding: 0; font-size: 28px; line-height: 1; border-radius: 50%; }
+  .plusBox, .options, .removeStyle { grid-column: 1 / -1; }
+  .plusBox { background: #f6f6f6; border-radius: 14px; padding: 14px; }
+  .plusBox > b { display: block; margin-bottom: 10px; }
+  #products .card .plusBox input:not([type=file]) { margin-bottom: 10px; background: white; }
+  .plusBox .picker { background: white; }
+  .options { display: flex; gap: 10px; overflow-x: auto; }
+  .option { flex: 0 0 104px; text-align: center; font-size: 13px; padding: 4px; border: 3px solid transparent; border-radius: 14px; cursor: pointer; }
+  .option.on { border-color: black; font-weight: bold; }
+  .option img { width: 90px; height: 90px; object-fit: cover; border-radius: 10px; display: block; margin: 0 auto 4px; }
+  #products .card p.editing { font-size: 15px; }
+  #products .card .removeStyle button { background: none; color: #c62828; padding: 4px; }
 </style>
 </head>
 <body>
@@ -259,6 +275,212 @@ function logout() {
   loginForm.hidden = false;
 }
 
+// Nicer "Choose File" box with a preview
+function nicePicker(input, item) {
+  const box = document.createElement("label");
+  box.className = "picker";
+  box.htmlFor = input.id;
+  input.after(box);
+  input.style.cssText = "position:absolute; width:1px; height:1px; opacity:0; margin:0;";
+
+  let url = null;
+  function draw() {
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+    box.innerHTML = "";
+    const file = input.files[0];
+    box.classList.toggle("filled", !!file);
+
+    const top = document.createElement(file ? item[2] : "div");
+    if (file) {
+      url = URL.createObjectURL(file);
+      top.src = item[2] === "video" ? url + "#t=0.1" : url;
+      top.muted = true;
+      top.playsInline = true;
+    } else {
+      top.className = "icon";
+      top.textContent = item[0];
+    }
+    const title = document.createElement("b");
+    title.textContent = file ? "Tap to change" : item[1];
+    const note = document.createElement("small");
+    note.textContent = file ? file.name : (item[2] === "video" ? "Optional, under 50MB" : "Required");
+    box.append(top, title, note);
+  }
+
+  input.addEventListener("change", draw);
+  if (input.form) input.form.addEventListener("reset", function () { setTimeout(draw); });
+  draw();
+}
+
+// Saves the list of extra colours or styles of one product
+async function saveOptions(p, options) {
+  const rows = await api("products?id=eq." + p.id, {
+    method: "PATCH",
+    body: JSON.stringify({ options: options })
+  });
+  if (!rows.length) throw new Error("Not saved");
+  p.options = options;
+}
+
+// One product: name and + on top, then its pictures. Tap a picture to edit that one
+const picked = {}; // which picture is open, for each product
+
+function productCard(card, p) {
+  const top = add(card, "div");
+  top.className = "top";
+  add(top, "p", p.name);
+  const plus = add(top, "button", "+");
+  plus.type = "button";
+  plus.className = "plus";
+  plus.setAttribute("aria-label", "Add another colour or style");
+
+  const box = add(card, "div");
+  box.className = "plusBox";
+  box.hidden = true;
+  add(box, "b", "Add another colour or style");
+  const name = add(box, "input");
+  name.placeholder = "Colour or style, e.g. Black";
+  const file = add(box, "input");
+  file.type = "file";
+  file.accept = "image/*";
+  file.id = "option" + p.id;
+  nicePicker(file, ["📷", "Tap to add photo", "img"]);
+  const confirm = add(box, "button", "Add this one");
+  plus.addEventListener("click", function () {
+    box.hidden = !box.hidden;
+    plus.textContent = box.hidden ? "+" : "×";
+  });
+
+  confirm.addEventListener("click", async function () {
+    const text = name.value.trim();
+    const options = p.options || [];
+    if (!text) return alert("Type the colour or style");
+    if (options.some(function (o) { return o.name.toLowerCase() === text.toLowerCase(); })) {
+      return alert("You already added " + text);
+    }
+    if (!file.files[0]) return alert("Choose a photo");
+    confirm.disabled = true;
+    confirm.textContent = "Adding...";
+    let image = "";
+    try {
+      image = await upload(file.files[0]);
+      await saveOptions(p, options.concat({ name: text, image: image }));
+      picked[p.id] = text;
+      await showPanel();
+    } catch (error) {
+      await removeFile(image);
+      confirm.disabled = false;
+      confirm.textContent = "Add this one";
+      alert(error.message);
+    }
+  });
+
+  const row = add(card, "div");
+  row.className = "options";
+  const editing = add(card, "p");
+  editing.className = "editing";
+  add(card, "label", "Price (₦)");
+  const price = add(card, "input");
+  price.type = "number";
+  add(card, "label", "Most a customer can order");
+  const max = add(card, "input");
+  max.type = "number";
+  max.min = 1;
+  max.placeholder = "10 if left empty";
+  add(card, "label", "Description");
+  const details = add(card, "textarea");
+  details.rows = 3;
+  details.placeholder = "Details, e.g. Size: M, L";
+
+  const save = add(card, "button", "Save");
+  const removeBox = add(card, "div");
+  removeBox.className = "removeStyle";
+  const removeStyle = add(removeBox, "button");
+  removeStyle.type = "button";
+
+  // The colour or style that is open. Nothing means the first picture
+  function current() {
+    return (p.options || []).find(function (o) { return o.name === picked[p.id]; });
+  }
+
+  function open(option) {
+    picked[p.id] = option ? option.name : null;
+    const own = option || {};
+    editing.textContent = "Editing: " + (option ? option.name : "Main picture");
+    // A style shows the main values until you give it its own
+    price.value = own.price || p.price;
+    max.value = own.max_qty || p.max_qty || "";
+    details.value = own.details || p.details || "";
+    removeBox.hidden = !option;
+    if (option) removeStyle.textContent = "Remove " + option.name + " picture";
+    Array.from(row.children).forEach(function (item) {
+      item.classList.toggle("on", item.dataset.name === (option ? option.name : ""));
+    });
+  }
+
+  [null].concat(p.options || []).forEach(function (option) {
+    const item = add(row, "div");
+    item.className = "option";
+    item.dataset.name = option ? option.name : "";
+    add(item, "img").src = option ? option.image : p.image;
+    add(item, "div", option ? option.name : "Main");
+    item.addEventListener("click", function () {
+      picked[p.id] = item.dataset.name;
+      open(current()); // the newest saved values
+    });
+  });
+  open(current());
+
+  save.addEventListener("click", async function () {
+    const newPrice = Number(price.value);
+    if (!Number.isInteger(newPrice) || newPrice <= 0) return alert("Enter a valid price");
+    const limit = max.value.trim() === "" ? null : Number(max.value);
+    if (limit !== null && (!Number.isInteger(limit) || limit < 1)) return alert("The most a customer can order must be 1 or more");
+    const text = details.value.trim();
+    const option = current();
+    try {
+      if (option) {
+        // Keep only what is different from the main picture
+        const changed = { name: option.name, image: option.image };
+        if (newPrice !== p.price) changed.price = newPrice;
+        if (limit && limit !== p.max_qty) changed.max_qty = limit;
+        if (text && text !== (p.details || "")) changed.details = text;
+        await saveOptions(p, p.options.map(function (o) { return o === option ? changed : o; }));
+        open(changed);
+      } else {
+        const changes = { price: newPrice };
+        if (text !== (p.details || "")) changes.details = text;
+        if (limit !== (p.max_qty || null)) changes.max_qty = limit;
+        const rows = await api("products?id=eq." + p.id, {
+          method: "PATCH",
+          body: JSON.stringify(changes)
+        });
+        if (!rows.length) throw new Error("Not saved");
+        p.price = newPrice;
+        p.details = text;
+        p.max_qty = limit;
+      }
+      alert("Saved");
+    } catch (error) {
+      alert(error.message);
+    }
+  });
+
+  removeStyle.addEventListener("click", async function () {
+    const option = current();
+    if (!option || !(await benzonConfirm("Remove " + option.name + "?"))) return;
+    try {
+      await saveOptions(p, p.options.filter(function (o) { return o !== option; }));
+      await removeFile(option.image);
+      picked[p.id] = null;
+      await showPanel();
+    } catch (error) {
+      alert(error.message);
+    }
+  });
+}
+
 async function showPanel() {
   const admin = await api("admins?select=user_id");
   if (admin.length === 0) {
@@ -276,32 +498,7 @@ async function showPanel() {
   products.forEach(function (p) {
     const card = add(productBox, "div");
     card.className = "card";
-    add(card, "p", p.name);
-    const input = add(card, "input");
-    input.type = "number";
-    input.value = p.price;
-    const details = add(card, "textarea");
-    details.rows = 3;
-    details.placeholder = "Details, e.g. Size: M, L  Colour: Black";
-    details.value = p.details || "";
-    const save = add(card, "button", "Save");
-    save.addEventListener("click", async function () {
-      const price = Number(input.value);
-      if (!Number.isInteger(price) || price <= 0) return alert("Enter a valid price");
-      const changes = { price: price };
-      const text = details.value.trim();
-      if (text !== (p.details || "")) changes.details = text;
-      try {
-        const rows = await api("products?id=eq." + p.id, {
-          method: "PATCH",
-          body: JSON.stringify(changes)
-        });
-        if (rows.length) p.details = text;
-        alert(rows.length ? "Saved" : "Not saved");
-      } catch (error) {
-        alert(error.message);
-      }
-    });
+    productCard(card, p);
     const toggle = add(card, "button", p.sold_out ? "Back in stock" : "Sold out");
     toggle.style.background = p.sold_out ? "#2e7d32" : "#ef6c00";
     toggle.style.marginLeft = "8px";
@@ -327,6 +524,7 @@ async function showPanel() {
         if (!rows.length) return alert("Not removed");
         await removeFile(p.image);
         await removeFile(p.video);
+        for (const option of p.options || []) await removeFile(option.image);
         await showPanel();
       } catch (error) {
         alert(error.message);
@@ -379,9 +577,22 @@ function drawOrders(id, orders, emptyText) {
     phoneCell(row, o.phone);
     add(row, "td", o.email || "No account");
     const items = Array.isArray(o.items) ? o.items : [];
-    add(row, "td", items.map(function (item) {
-      return item.name + " ₦" + Number(item.price).toLocaleString();
-    }).join("\n")).className = "items";
+    // A small picture beside each item, so two with the same name are not mixed up
+    const counted = {}; // the same item twice shows as x2
+    items.forEach(function (item) {
+      const label = item.name + (item.option ? " (" + item.option + ")" : "") + " ₦" + Number(item.price).toLocaleString();
+      const key = item.id + "|" + label;
+      if (!counted[key]) counted[key] = { label: label, image: item.image, qty: 0 };
+      counted[key].qty += 1;
+    });
+    const cell = add(row, "td");
+    Object.values(counted).forEach(function (entry) {
+      const line = add(cell, "div");
+      line.className = "orderItem";
+      // Only show pictures that are stored in your own shop
+      if (String(entry.image).startsWith(PUBLIC)) add(line, "img").src = entry.image;
+      add(line, "span", entry.qty > 1 ? entry.label + " x" + entry.qty : entry.label);
+    });
     receivedCell(row, o);
     add(row, "td", o.method);
     addressCell(row, o);
@@ -406,9 +617,6 @@ document.getElementById("addForm").addEventListener("submit", async function (ev
   const price = Number(document.getElementById("newPrice").value);
 
   if (!photo || !name || !Number.isInteger(price) || price <= 0) return alert("Add a photo, name and price");
-  if (allProducts.some(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })) {
-    return alert("You already have a product with this name");
-  }
   if (video && video.size > 50 * 1024 * 1024) return alert("The video must be smaller than 50MB");
 
   button.disabled = true;
@@ -461,47 +669,10 @@ loginForm.addEventListener("submit", async function (event) {
 
 document.getElementById("logout").addEventListener("click", logout);
 
+nicePicker(document.getElementById("newPhoto"), ["📷", "Tap to add photo", "img"]);
+nicePicker(document.getElementById("newVideo"), ["🎥", "Tap to add video", "video"]);
+
 if (token) showPanel().catch(function (error) { alert(error.message); });
-</script>
-<script>
-// Nicer "Choose File" boxes with a preview
-[["newPhoto", "📷", "Tap to add photo", "img"], ["newVideo", "🎥", "Tap to add video", "video"]].forEach(function (item) {
-  const input = document.getElementById(item[0]);
-  const box = document.createElement("label");
-  box.className = "picker";
-  box.htmlFor = item[0];
-  input.after(box);
-  input.style.cssText = "position:absolute; width:1px; height:1px; opacity:0; margin:0;";
-
-  let url = null;
-  function draw() {
-    if (url) URL.revokeObjectURL(url);
-    url = null;
-    box.innerHTML = "";
-    const file = input.files[0];
-    box.classList.toggle("filled", !!file);
-
-    const top = document.createElement(file ? item[3] : "div");
-    if (file) {
-      url = URL.createObjectURL(file);
-      top.src = item[3] === "video" ? url + "#t=0.1" : url;
-      top.muted = true;
-      top.playsInline = true;
-    } else {
-      top.className = "icon";
-      top.textContent = item[1];
-    }
-    const title = document.createElement("b");
-    title.textContent = file ? "Tap to change" : item[2];
-    const note = document.createElement("small");
-    note.textContent = file ? file.name : (item[3] === "video" ? "Optional, under 50MB" : "Required");
-    box.append(top, title, note);
-  }
-
-  input.addEventListener("change", draw);
-  input.form.addEventListener("reset", function () { setTimeout(draw); });
-  draw();
-});
 </script>
 </body>
 </html>
